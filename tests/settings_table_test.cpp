@@ -40,7 +40,7 @@ static const char* const kFileOrder[] = {
     "BLUEWAKE_HAPTICS_TRIGGERS", "BLUEWAKE_DSP_MODE", "DOL_AURORA_EFFICIENT_EFFECTS", "BLUEWAKE_GATHER_PIPE_BATCH",
     "BLUEWAKE_DIRECT_GATE", "BLUEWAKE_MODULE_HUGEPAGES", "DOL_AURORA_CLOUD_NOISE_TEXTURE",
     "DOL_AURORA_AO_PACKED", "BLUEWAKE_PRESENT_MAILBOX", "BLUEWAKE_NO_GAMESCOPE_WSI",
-    "DOL_AURORA_GAME_DOF_FAST", "DOL_AURORA_EFFECT_MASK_FAST",
+    "DOL_AURORA_GAME_DOF_FAST", "DOL_AURORA_EFFECT_MASK_FAST", "BLUEWAKE_ART_FIXES",
     "BLUEWAKE_MENU_PAUSES",
     "BLUEWAKE_MENU_TEXT_SIZE",
     "BLUEWAKE_MENU_CONTRAST", "BLUEWAKE_MENU_PLACE", "BLUEWAKE_MENU_SIZE", "BLUEWAKE_TEXTURE_PACK_FOLDER",
@@ -209,6 +209,13 @@ int main() {
     const Setting* mask_fast = find("DOL_AURORA_EFFECT_MASK_FAST");
     assert(mask_fast != nullptr && mask_fast == dof_fast + 1 && mask_fast->tab == Tab::Config && mask_fast->group == nullptr);
     assert(!default_on(*mask_fast) && next_launch_on(*mask_fast));
+    // Then the art fixes (#545), a pane of their own, off by default until each
+    // platform is checked, read when the module loads (the "moduleart" mod).
+    const Setting* art = find("BLUEWAKE_ART_FIXES");
+    assert(art != nullptr && art == mask_fast + 1 && art->tab == Tab::Config && art->group != nullptr &&
+           std::strcmp(art->group, "Fixes") == 0);
+    for (const Os os : {Os::Windows, Os::Linux, Os::Mac})
+        assert(!default_on(*art, os) && next_launch_on(*art, os));
     // A switch left empty (KEY= in an older settings file) shows its default,
     // as the game's readers take it: the stick camera is on there, not off.
     const bool stick = default_on(*find("BLUEWAKE_STICK_CAMERA"));
