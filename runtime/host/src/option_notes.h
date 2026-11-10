@@ -25,5 +25,8 @@ inline const char* bw_option_note(const char* name) {
     if (std::strcmp(name, "hd_wallet") == 0)
         return "The first wallet holds 500 Rupees instead of 200, as in Wind Waker HD. "
                "The upgrades still hold 1000 and 5000.";
+    if (std::strcmp(name, "hero_mode") == 0)
+        return "Link takes double damage and no Recovery Hearts appear, as in Wind Waker HD. "
+               "Fairies, potions, soup, Heart Pieces and Heart Containers still heal.";
     return nullptr;
 }
