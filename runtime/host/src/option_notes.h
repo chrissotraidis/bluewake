@@ -25,5 +25,8 @@ inline const char* bw_option_note(const char* name) {
     if (std::strcmp(name, "hd_wallet") == 0)
         return "The first wallet holds 500 Rupees instead of 200, as in Wind Waker HD. "
                "The upgrades still hold 1000 and 5000.";
+    if (std::strcmp(name, "faster_salvage") == 0)
+        return "The salvage arm hauls a find up four times as fast, as in Wind Waker HD, "
+               "and lowers its rope twice as fast.";
     return nullptr;
 }

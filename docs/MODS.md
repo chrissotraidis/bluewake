@@ -13,7 +13,7 @@ effect the next time BlueWake starts, and none of them changes your saves.
 | Widescreen 21:9 · 3440x1440 | The same code recomputed for the 2.3889 shape 3440x1440 ultrawides are (Windows, Linux, Mac) | Nothing; it is built in |
 | Native cutscene framing | In widescreen, cutscenes fill the screen instead of a strip between black bars, as Wind Waker HD shows them, and the opening legend keeps its shape instead of being stretched (Windows, Linux, Mac) | Nothing; it is built in |
 | HD Textures | Replaces the game's textures with a Dolphin-format pack, such as [Hypatia's HD pack](https://forums.dolphin-emu.org/Thread-hypatia-s-tloz-the-wind-waker-hd-pack-v2-0001a) or [the textures from your own Wind Waker HD disc](WWHD_TEXTURES.md) | The pack's `tex1_…` images: on iPhone and iPad in `Documents/BlueWake/Load/Textures/GZLE01` (Install Texture Pack… copies them there); on the desktop, any folder picked with Choose texture pack folder… |
-| Better Wind Waker | [Better Wind Waker](https://github.com/WideBoner/betterww)'s quality-of-life changes from Wind Waker HD, each its own setting: Swift or Brisk Sail, instant text, faster rolling, grappling, block pushing, climbing and crawling, Tingle Chests without the Tuner, an unrestricted boat, no song replays, turning while swinging, a faster Ballad of Gales, skipping the opening movie, an inverted camera, a revealed sea chart. With them, BlueWake's own switches: the sea compass (on, the red end points the way you're sailing, on a north-up dial, as in Wind Waker HD); no heart pulsing, where the HUD's heart no longer beats and its low-health beat with it; its shorter Triforce quest: five chests that held Triforce Charts give their shards, as in Wind Waker HD; and its 500 Rupee wallet from the start, as in Wind Waker HD. With it on, the [HUD](#hud) settings: hide each corner of the HUD, or fade it until it's needed | Nothing; it is built in |
+| Better Wind Waker | [Better Wind Waker](https://github.com/WideBoner/betterww)'s quality-of-life changes from Wind Waker HD, each its own setting: Swift or Brisk Sail, instant text, faster rolling, grappling, block pushing, climbing and crawling, Tingle Chests without the Tuner, an unrestricted boat, no song replays, turning while swinging, a faster Ballad of Gales, skipping the opening movie, an inverted camera, a revealed sea chart. With them, BlueWake's own switches: the sea compass (on, the red end points the way you're sailing, on a north-up dial, as in Wind Waker HD); no heart pulsing, where the HUD's heart no longer beats and its low-health beat with it; its shorter Triforce quest: five chests that held Triforce Charts give their shards, as in Wind Waker HD; its 500 Rupee wallet from the start; and its faster salvaging, as in Wind Waker HD. With it on, the [HUD](#hud) settings: hide each corner of the HUD, or fade it until it's needed | Nothing; it is built in |
 
 On the iPad, `Documents/BlueWake` is **On My iPad › BlueWake › BlueWake** in the Files app.
 
@@ -84,7 +84,7 @@ Sail, which brakes harder), faster rolling, grappling, block pushing and climbin
 the Tingle Tuner, turning while swinging, no song replays and a faster Ballad of Gales start on;
 an unrestricted boat, skipping the opening movie, an inverted camera, revealing the sea chart,
 correcting the sea compass, the shorter Triforce quest and
-the 500 Rupee wallet start off. The sea compass switch is BlueWake's own, not Better Wind
+the 500 Rupee wallet and faster salvaging start off. The sea compass switch is BlueWake's own, not Better Wind
 Waker's. On, the red end points the way you're sailing, on a north-up dial, as in Wind Waker HD. Off,
 it points north. The switch nops the negation at `0x801FD37C`. No patched disc is needed. The
 shorter Triforce quest is BlueWake's own too, off until chosen: as in Wind Waker HD, the chests that held
@@ -100,6 +100,10 @@ Sail's new sail texture and icons are Wind Waker HD's art and are not included (
 in Wind Waker HD, the first wallet holds 500 Rupees instead of 200, so Tingle's 398 Rupee charts no longer
 need an upgrade; the upgrades still hold 1000 and 5000. It changes the wallet's size where the counter caps
 the Rupees (`0x801FC360`) and where Beedle works out how many fit when he buys Spoils.
+
+**Faster salvaging** (a Better Wind Waker switch of BlueWake's own, off until chosen): as in Wind Waker HD,
+the salvage arm hauls a find up four times as fast (about 2 seconds instead of 7), and its rope goes down and
+comes back up empty twice as fast. It changes the rope's step in `daShip_c::procCrane` and `procCraneUp`.
 
 ## Forest Water Challenge assistance
 
