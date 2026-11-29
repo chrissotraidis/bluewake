@@ -315,6 +315,25 @@ int main(void) {
         assert(system(pid_cmd) == 0);
     }
 
+    // --- a tile Steam added itself (the helper's route): named after the file,
+    // Exe stored as the quoted word. It is this AppImage's entry, and a second
+    // run must not ask Steam for another one.
+    {
+        char quoted[700];
+        snprintf(quoted, sizeof quoted, "\"%s\"", exe);
+        const char* names[] = {"BlueWake-x86_64.AppImage"};
+        const char* exes[] = {quoted};
+        write_vdf(vdf, names, exes, 1);
+        unsigned char theirs[8192];
+        const size_t theirs_size = read_all(vdf, theirs, sizeof theirs);
+        assert(theirs_size > 0);
+        assert(bw_steam_shortcut_state(exe, "BlueWake") == BW_STEAM_CURRENT);
+        assert(bw_steam_add_shortcut(exe, exe, "BlueWake", "", detail, sizeof detail) == BW_STEAM_UNCHANGED);
+        unsigned char untouched[8192];
+        const size_t untouched_size = read_all(vdf, untouched, sizeof untouched);
+        assert(untouched_size == theirs_size && memcmp(theirs, untouched, theirs_size) == 0);
+    }
+
     // --- a relative path is refused before anything is touched
     assert(bw_steam_add_shortcut("BlueWake.AppImage", "BlueWake.AppImage", "BlueWake", "", detail, sizeof detail) ==
            BW_STEAM_FAILED);

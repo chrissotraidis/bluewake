@@ -601,6 +601,21 @@ static const char* entry_identity(const bw_entry* entry) {
     return field_text(entry, "Exe");
 }
 
+// The entry that is ours: the one carrying this name, or — for a tile Steam
+// added itself, which is named after the file — the one pointing at this
+// AppImage. Returns list->count when there is none.
+static size_t find_entry(const bw_entries* list, const char* identity, const char* name) {
+    for (size_t i = 0; i < list->count; ++i) {
+        const char* entry_name = field_text(&list->entries[i], "AppName");
+        if (entry_name != NULL && strcmp(entry_name, name) == 0)
+            return i;
+    }
+    for (size_t i = 0; i < list->count; ++i)
+        if (path_matches(entry_identity(&list->entries[i]), identity))
+            return i;
+    return list->count;
+}
+
 int bw_steam_shortcut_state(const char* identity, const char* name) {
     char path[1024];
     if (!bw_steam_shortcuts_path(path, sizeof path))
@@ -612,14 +627,10 @@ int bw_steam_shortcut_state(const char* identity, const char* name) {
         return BW_STEAM_ABSENT;
     }
     int state = BW_STEAM_ABSENT;
-    for (size_t i = 0; i < list.count; ++i) {
-        const char* entry_name = field_text(&list.entries[i], "AppName");
-        if (entry_name == NULL || strcmp(entry_name, name) != 0)
-            continue;
-        const char* entry_path = entry_identity(&list.entries[i]);
-        state = entry_path != NULL && strcmp(entry_path, identity) == 0 ? BW_STEAM_CURRENT
-                                                                        : BW_STEAM_STALE;
-        break;
+    const size_t found = find_entry(&list, identity, name);
+    if (found < list.count) {
+        const char* entry_path = entry_identity(&list.entries[found]);
+        state = path_matches(entry_path, identity) ? BW_STEAM_CURRENT : BW_STEAM_STALE;
     }
     entries_free(&list);
     return state;
@@ -768,27 +779,7 @@ int bw_steam_add_shortcut(const char* exe, const char* identity, const char* nam
             snprintf(detail, detail_size, "%s could not be read as a Steam shortcut list", path);
         return BW_STEAM_FAILED;
     }
-    size_t match = list.count;
-    for (size_t i = 0; i < list.count; ++i) {
-        const char* entry_name = field_text(&list.entries[i], "AppName");
-        if (entry_name != NULL && strcmp(entry_name, name) == 0) {
-            match = i;
-            break;
-        }
-    }
-    if (match == list.count) {
-        // Steam's own add (the helper's route, and what an entry made from the
-        // Steam UI looks like) names the entry after the file, so the name
-        // above does not find it: the AppImage's own path is the identity that
-        // both routes write, and a second run must not ask for a second tile.
-        for (size_t i = 0; i < list.count; ++i) {
-            const char* entry_path = entry_identity(&list.entries[i]);
-            if (path_matches(entry_path, identity)) {
-                match = i;
-                break;
-            }
-        }
-    }
+    const size_t match = find_entry(&list, identity, name);
     if (match < list.count) {
         const char* entry_path = entry_identity(&list.entries[match]);
         if (path_matches(entry_path, identity)) {
