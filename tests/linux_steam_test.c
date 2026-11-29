@@ -91,6 +91,11 @@ static int count_named(const char* path, const char* name) {
 }
 
 int main(void) {
+    // The writer's cases are about files, not about this machine: without this
+    // a developer's own running Steam would take every case down the helper
+    // path (bw_steam_running's /proc scan). The pid-file case below still
+    // exercises the check itself.
+    setenv("BLUEWAKE_STEAM_PROC", "0", 1);
     char command[512];
     snprintf(command, sizeof command, "rm -rf %s && mkdir -p %s/home/.steam/steam/userdata %s/Games",
              root, root, root);

@@ -199,7 +199,50 @@ int bw_steam_shortcuts_path(char* out, size_t size) {
     return 0;
 }
 
-int bw_steam_running(void) {
+// Steam's own processes, for the installs that leave no pid file. SteamOS runs
+// Steam as a pressure-vessel session with neither ~/.steam/steam/steam.pid nor
+// steam.pipe, and on a Deck Steam is always running — so a pid file alone would
+// let the writer replace a list Steam overwrites when it exits, which is the one
+// thing this file exists to avoid. `/proc/<pid>/comm` is "steam" for the client
+// and "steamwebhelper" for its browser process.
+//
+// BLUEWAKE_STEAM_PROC=0 turns the scan off, for the tests: they are about the
+// file, not about whether this machine happens to have Steam open.
+static int steam_process_running(void) {
+    const char* off = getenv("BLUEWAKE_STEAM_PROC");
+    if (off != NULL && strcmp(off, "0") == 0)
+        return 0;
+    DIR* proc = opendir("/proc");
+    if (proc == NULL)
+        return 0;
+    const uid_t me = getuid();
+    int running = 0;
+    struct dirent* entry;
+    while (!running && (entry = readdir(proc)) != NULL) {
+        if (entry->d_name[0] < '0' || entry->d_name[0] > '9')
+            continue;
+        char path[300], comm[32];
+        snprintf(path, sizeof path, "/proc/%s/comm", entry->d_name);
+        FILE* f = fopen(path, "r");
+        if (f == NULL)
+            continue;  // another user's process, or it exited
+        const int got = fgets(comm, sizeof comm, f) != NULL;
+        fclose(f);
+        if (!got)
+            continue;
+        comm[strcspn(comm, "\n")] = '\0';
+        if (strcmp(comm, "steam") != 0 && strcmp(comm, "steamwebhelper") != 0)
+            continue;
+        snprintf(path, sizeof path, "/proc/%s", entry->d_name);
+        struct stat st;
+        if (stat(path, &st) == 0 && st.st_uid == me)
+            running = 1;
+    }
+    closedir(proc);
+    return running;
+}
+
+static int steam_pid_file_running(void) {
     const char* home = home_dir();
     if (home == NULL)
         return 0;
@@ -208,14 +251,18 @@ int bw_steam_running(void) {
     FILE* f = fopen(pidfile, "r");
     if (f == NULL)
         return 0;
-    int ok = fgets(text, sizeof text, f) != NULL;
+    const int got = fgets(text, sizeof text, f) != NULL;
     fclose(f);
-    if (!ok)
+    if (!got)
         return 0;
     const long pid = strtol(text, NULL, 10);
     if (pid <= 0)
         return 0;
     return kill((pid_t)pid, 0) == 0 || errno == EPERM;
+}
+
+int bw_steam_running(void) {
+    return steam_pid_file_running() || steam_process_running();
 }
 
 // SteamOS ships steamos-add-to-steam (a wrapper over
