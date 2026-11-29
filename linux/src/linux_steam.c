@@ -758,6 +758,19 @@ int bw_steam_add_shortcut(const char* exe, const char* identity, const char* nam
             break;
         }
     }
+    if (match == list.count) {
+        // Steam's own add (the helper's route, and what an entry made from the
+        // Steam UI looks like) names the entry after the file, so the name
+        // above does not find it: the AppImage's own path is the identity that
+        // both routes write, and a second run must not ask for a second tile.
+        for (size_t i = 0; i < list.count; ++i) {
+            const char* entry_path = entry_identity(&list.entries[i]);
+            if (entry_path != NULL && strcmp(entry_path, identity) == 0) {
+                match = i;
+                break;
+            }
+        }
+    }
     if (match < list.count) {
         const char* entry_path = entry_identity(&list.entries[match]);
         if (entry_path != NULL && strcmp(entry_path, identity) == 0) {
