@@ -576,6 +576,24 @@ static int load_entries(const char* path, bw_entries* list, int* existed) {
 // What identifies an entry: the AppImage it was made for (ShortcutPath when
 // there is one, else Exe, which is the same thing unless the AppImage had to be
 // wrapped in `env`).
+// Steam stores Exe as the quoted word it would hand a shell ("/path/app"),
+// where our own entries carry the bare path: compare both without the quotes.
+static int path_matches(const char* stored, const char* identity) {
+    if (stored == NULL || identity == NULL)
+        return 0;
+    size_t a = 0, b = strlen(stored);
+    while (stored[a] == '"')
+        ++a;
+    while (b > a && (stored[b - 1] == '"' || stored[b - 1] == ' '))
+        --b;
+    size_t c = 0, d = strlen(identity);
+    while (identity[c] == '"')
+        ++c;
+    while (d > c && (identity[d - 1] == '"' || identity[d - 1] == ' '))
+        --d;
+    return (b - a) == (d - c) && strncmp(stored + a, identity + c, b - a) == 0;
+}
+
 static const char* entry_identity(const bw_entry* entry) {
     const char* shortcut = field_text(entry, "ShortcutPath");
     if (shortcut != NULL && shortcut[0] != '\0')
@@ -765,7 +783,7 @@ int bw_steam_add_shortcut(const char* exe, const char* identity, const char* nam
         // both routes write, and a second run must not ask for a second tile.
         for (size_t i = 0; i < list.count; ++i) {
             const char* entry_path = entry_identity(&list.entries[i]);
-            if (entry_path != NULL && strcmp(entry_path, identity) == 0) {
+            if (path_matches(entry_path, identity)) {
                 match = i;
                 break;
             }
@@ -773,7 +791,7 @@ int bw_steam_add_shortcut(const char* exe, const char* identity, const char* nam
     }
     if (match < list.count) {
         const char* entry_path = entry_identity(&list.entries[match]);
-        if (entry_path != NULL && strcmp(entry_path, identity) == 0) {
+        if (path_matches(entry_path, identity)) {
             entries_free(&list);
             return BW_STEAM_UNCHANGED;
         }
