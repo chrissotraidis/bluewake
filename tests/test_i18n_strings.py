@@ -255,7 +255,10 @@ def check(problems):
         catalog, name = read_catalog(path, problems)
         if name is None:
             fail(problems, "%s: no `language.name` line, so the menu would list it as its file name" % path)
-        for key in sorted(set(catalog) - set(english)):
+        # `language.name` is the catalog's own name for its language: a catalog
+        # must have it (above) and English has no line for it, so it is the one
+        # key a catalog may carry that English does not.
+        for key in sorted(set(catalog) - set(english) - {"language.name"}):
             fail(problems, "%s: `%s` is not a key English has" % (path, key))
         for key in sorted(set(catalog) & set(english)):
             theirs = sorted(SPEC.findall(catalog[key]))
