@@ -125,6 +125,9 @@ setting.DOL_AURORA_FPS_POSITION.label = FPS position
 
 setting.DOL_AURORA_FORCE_ANISO.label = Texture filtering
 
+setting.DOL_AURORA_EDGE_SMOOTHING.label = Edge smoothing
+setting.DOL_AURORA_EDGE_SMOOTHING.note = Smooths jagged edges in the finished picture, before the HUD is drawn. FXAA is cheapest and can soften fine detail slightly; SMAA keeps detail sharper and costs more. Higher levels smooth fainter and longer edges. Meant for lower render resolutions.
+
 setting.DOL_AURORA_GAME_DOF.label = Distance blur
 setting.DOL_AURORA_GAME_DOF.note = How soft the game blurs what is far away. Strong and GameCube matter at render scales above 1x.
 
@@ -253,6 +256,12 @@ setting.BLUEWAKE_PRESENT_MAILBOX.note = Experimental. Hands each finished frame 
 
 setting.BLUEWAKE_NO_GAMESCOPE_WSI.label = Present without gamescope's frame layer
 setting.BLUEWAKE_NO_GAMESCOPE_WSI.note = Experimental. In Steam Deck Game Mode, hands frames to the screen the plain way instead of through gamescope's own layer, which can hold the game back in busy places with Smooth Motion. Every frame is still shown in turn (it overrides "Present without waiting for the display"). Does nothing outside gamescope. Off by default; measured on a Steam Deck. Takes effect when BlueWake starts again.
+
+setting.DOL_AURORA_GAME_DOF_FAST.label = Faster Light distance blur
+setting.DOL_AURORA_GAME_DOF_FAST.note = Experimental. With Distance blur set to Light, blurs a half-size copy of the picture instead of the full-size one. The blur can differ very slightly. Does nothing at the other Distance blur settings. Off by default; measured on a Steam Deck. Takes effect when BlueWake starts again.
+
+setting.DOL_AURORA_EFFECT_MASK_FAST.label = Faster effects mask
+setting.DOL_AURORA_EFFECT_MASK_FAST.note = Experimental. With the HD look's shadows or shading on, the sprays, sparks and smoke of a scene are drawn again at half size instead of full size to keep the shading off them. Their edges can differ very slightly. Off by default; measured on a Steam Deck. Takes effect when BlueWake starts again.
 
 setting.BLUEWAKE_MENU_PAUSES.label = Pause the game while the menu is open
 setting.BLUEWAKE_MENU_PAUSES.group = The menu
