@@ -191,25 +191,44 @@ AppImage out as `/mnt/c/BlueWake-private/BlueWake-v0.13.0-linux-x86_64.AppImage`
 
 ## Results, build 15
 
+Built on CHRIS-MINI, a Windows 11 PC with a Ryzen 7 5700U and AMD Radeon graphics. Linux ran under Ubuntu in WSL 2 with
+the CI container. Windows used the local `E:` checkout and output. The Windows gameplay evidence comes from scripted
+controller input, captures, and automated desktop input on a copied card. It does not include a play review by Chris.
+The source card and tour state hashes matched before and after the checks.
+
 | | |
 | --- | --- |
-| Commit built | |
-| Build time, jobs, clang, RecompCore, provenance, mod variants | |
-| Module SHA-256 | |
-| Speed: 0.12.0 and 0.13.0 per stop, checkpoints | |
-| a. Start and look | |
-| b. Heat haze and the Picto Box | |
-| c. The heart | |
-| d. Ultrawide presets | |
-| e. No heart pulsing | |
-| f. Save state slots | |
-| g. The stage select's names | |
-| h. Speed up while Tab is held | |
-| i. Distance blur starts | |
-| j. The new display and speed switches | |
-| k. The defaults, unchanged | |
-| Zip SHA-256, uploaded to the v0.13.0 draft | |
-| AppImage: build time, clang, audit line, headless start, SHA-256, uploaded | |
+| Commit built | `c4167ab72285ef3fd55e115066c58910510fe0e2` (0.13.0 build 15), both platforms, clean |
+| Build time, jobs, clang, RecompCore, provenance, mod variants | Windows: 2h02m44s, six jobs, clang 22.1.3, RecompCore `d733290f1d47acc12a464c77de5e50099b680890`. The training DLL fit the loader limit at 1,021,490,176 bytes. Both opening and all five tour playbacks finished, and the final module used the resulting profile. The receipt has `fp_checks: true`, `direct_gate_training: true` and `local_training: true`. All mod variants built, including `widescreen6427`, `widescreen4318` and their Better Wind Waker combinations. |
+| Module SHA-256 | `a8a1fe1103af35b572555c47c0658f7a5e0b33f99921ef50bfff559845751e88`, matching the build receipt |
+| Speed: 0.12.0 and 0.13.0 per stop, checkpoints | Four headless runs in 0.12.0, build 15, build 15, 0.12.0 order from the 0.11.0 tour state. All five stops loaded in each run. All 31 checkpoints matched across the four runs, including CPU cycles, MEM1, MEM2 and aliases. The largest slowdown in the per-stop means was 2.49%. |
+| a. Start and look | The 162-second scripted Outset run on Quest Log 1 used movement and camera input. D3D12, draw fusion and the direct gate were on. All 38 captures were nonblank. The run exited 0 with no fatal lines. |
+| b. Heat haze and the Picto Box | The Dragon Roost Cavern room 2 camera sweep captured 31 images. All 140 real and 140 in-between frame dumps were pixel-identical to build 14. Both Picto Box playbacks showed changing aiming frames as the camera turned and a monochrome preview after taking the photo. Preview samples agreed with build 14 and with each other with Smooth Motion on (76 captures) and off (75). Each run exited 0 with no fatal lines. |
+| c. The heart | At a 60 fps target, 13 of 300 comparable 0.12.0 in-between hearts were oversized. No oversized hearts appeared in 300 comparable build 15 frames. Each run produced 301 real and 301 in-between frames. |
+| d. Ultrawide presets | In a 1024×576 client area, 43:18 gave bars of 73 and 74 pixels (~12.8%). 64:27 gave 72 and 72 pixels (12.5%). The HUD was inside the picture and both runs exited 0. No physical ultrawide display was available. |
+| e. No heart pulsing | Of 29 matched capture pairs, 27 differed at the last heart and none differed anywhere else by more than 15 RGB levels. The disabled run removed the sampled glow. Both runs exited 0. |
+| f. Save state slots | Desktop input saved slot 2 at Outset, quit and restarted. Slot 2 still showed its timestamp and loaded from the title with all 161 host fields restored. An empty slot showed Empty and pressing Load left the popup open without loading. F5 and F8 saved and restored a quick state with all 161 host fields, and slot 2's digest was unchanged. |
+| g. The stage select's names | The unpacked Windows ZIP passed its CRC check on all 39 files. `stage_select/names.tsv` was byte-identical to the repository. The packaged app loaded the names during its Outset smoke run. |
+| h. Speed up while Tab is held | Enabled the menu switch and sent a ten-second Tab hold. The log recorded both transitions at a requested 3.00x. Repeated on the unpacked ZIP using a Windows audio-session meter. The measured output dropped to zero while held and returned after release. The packaged run exited 0 through the menu. During the Gameplay scroll, an ImGui duplicate-ID warning appeared once and did not prevent changing the switch. |
+| i. Distance blur starts | Verified the on-screen endpoints (1.00x and 10.00x), the adjacent 9.75x stop by mouse, and that 10.00x persisted as 95 and reopened at 10.00x. The arrow-key check did not pass in the automated test. Windows logged both key events, and the highlighted slider did not change. The Windows settings-table test passed all 37 round trips. A physical keyboard or controller check is still needed. |
+| j. The new display and speed switches | The four D3D12 runs with the HD look reached Outset and exited 0 with no fatal or graphics-validation errors. Mean matched-frame differences on a 0–255 scale were at most 0.219 for Faster Light distance blur and 0.216 for FXAA High. Faster effects mask was pixel-identical in the sampled Outset views. Lava and Big Octo effects and the other edge smoothing levels were outside this pass. |
+| k. The defaults, unchanged | Two of three matched HD-look captures were pixel-identical to build 14. At retrace 926 the mean difference was 0.588 on a 0–255 scale, concentrated around Link and moving scene elements. |
+| Zip SHA-256, uploaded to the v0.13.0 draft | `04d187463d0117590a57c7fac0fce4deb9b32a76dbf7c48f74ec2c6bf77f7972`. Uploaded to the existing draft. GitHub SHA-256 matches the local ZIP. |
+| AppImage: build time, clang, audit line, headless start, SHA-256, uploaded | 2h15m52s for the retry through the title check and staging, six jobs, clang 22.1.8, RecompCore `d733290`. The initial loopback workspace returned a zero-filled generated widescreen chunk. A fresh checkout on a native WSL virtual disk on `E:` built at the same freeze. ABI audit: 14 ELF files, maximum GLIBC_2.38 and no private game files. Clean-data headless start reached `title-ready` at retrace 328 with `gate=on` and exited 0. SHA-256 `674753d8a4a7c9cfd28b314436a33e4ad20474179fee195a5a08cca4678151b8`, matching the AppImage uploaded to the draft. |
+
+Mean game frames per second from the four-run headless tour.
+
+| Stop | 0.12.0 | 0.13.0 build 15 | Change |
+| --- | ---: | ---: | ---: |
+| Outset | 54.96375 | 56.85770 | +3.45% |
+| Windfall | 60.30415 | 59.23095 | −1.78% |
+| Dragon Roost Cavern | 72.87500 | 74.50750 | +2.24% |
+| Forest Haven | 49.78550 | 49.95670 | +0.34% |
+| Sea by the Fortress | 59.60605 | 58.12310 | −2.49% |
+
+Moved the portable test data out of the app before packaging and used the versioned build's dependency licenses.
+The copied card, save states, logs, captures, packager source ZIP and its checksum list stayed on the PC.
+The maintainer's Mac release-content check and publication remain pending.
 
 ## Results, build 14 (not published)
 
