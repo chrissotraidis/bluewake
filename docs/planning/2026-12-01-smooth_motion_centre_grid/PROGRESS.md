@@ -42,3 +42,10 @@
   frees goes mostly to the GPU's clock (1,074 to 1,172 MHz). So the grid is a small gain, and the sea states need
   Smooth Motion as a whole to draw less power: the GPU's second frame first. CI passes with the tests on Linux
   and Windows.
+- 2026-12-01: the owner asked for the shadow map reuse (opt-in). Written as step 2 in the same two PRs:
+  RecompCore#72 `522bfb8306` (`RealFrameShare` in `frame_interp.hpp` with its cases in `frame_interp_test.cpp`,
+  `post_fx::sun_map_reuse()` for `DOL_AURORA_FRAME_INTERP_SUN_MAP_REUSE`, and `render()` keeping the real frame's
+  map and matrices in an in-between frame), and here the pin, the menu switch (Config, "Smooth Motion reuses the
+  sun shadow map") and its place in `settings_table_test.cpp` (passes locally). The changed files compile (syntax
+  check with the build's flags). Not built or measured yet; the plan is in the
+  [technical plan](TECH_PLAN.md#how-it-will-be-measured).

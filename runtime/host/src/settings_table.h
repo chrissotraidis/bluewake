@@ -505,6 +505,17 @@ inline constexpr Setting kSettings[] = {
              "them. Their edges can differ very slightly. Off by default; measured on a Steam Deck. "
              "Takes effect when BlueWake starts again.",
      .next_launch = Os::All},
+    // With Smooth Motion, each in-between frame draws the sun shadow map again from its own
+    // camera; RecompCore #72 (DOL_AURORA_FRAME_INTERP_SUN_MAP_REUSE) has it look up the map its
+    // real frame drew. Opt-in; read when the renderer first draws an in-between frame.
+    {.key = "DOL_AURORA_FRAME_INTERP_SUN_MAP_REUSE", .kind = Kind::Bool,
+     .label = "Smooth Motion reuses the sun shadow map", .tab = Tab::Config, .control = Control::Switch,
+     .note = "Experimental. With Smooth Motion and the HD look's sun shadows on, the in-between frames "
+             "use the shadow map of the game's own frame instead of drawing it again. The scenery's "
+             "shadows are the same; the shadow of something that moves can sit half a game frame "
+             "ahead of it in the in-between frames. Off by default; measured on a Steam Deck. Takes "
+             "effect when BlueWake starts again.",
+     .next_launch = Os::All},
     // The game waits while the menu is open, or runs on with its input kept from
     // it. Off on Windows until a paused game, and the picture behind the menu,
     // are checked there.

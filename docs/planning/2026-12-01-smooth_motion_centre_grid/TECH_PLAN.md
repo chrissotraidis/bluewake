@@ -1,4 +1,4 @@
-# Technical plan — Smooth Motion's by-centre pairing through a grid
+# Technical plan — Smooth Motion's cost in busy scenes
 
 ## Contents
 
@@ -14,6 +14,12 @@
   - [The same pictures](#the-same-pictures)
   - [Speed, CPU and GPU](#speed-cpu-and-gpu)
   - [Why the game gains so little](#why-the-game-gains-so-little)
+- [Step 2: in-between frames take the real frame's sun shadow map](#step-2-in-between-frames-take-the-real-frames-sun-shadow-map)
+  - [What a frame does now](#what-a-frame-does-now)
+  - [The reuse](#the-reuse)
+  - [What can differ in the picture](#what-can-differ-in-the-picture)
+  - [The switch and its test](#the-switch-and-its-test)
+  - [How it will be measured](#how-it-will-be-measured)
 - [What would help more](#what-would-help-more)
 
 Code references are RecompCore at BlueWake's pin before this change,
@@ -179,12 +185,74 @@ instructions a cycle (cores and caches shared with the extra threads): together 
 grid takes 4 points off the machine's CPU use, and the Deck gives most of that power to the GPU's clock; the game
 thread's clock rises from 3.07 to 3.12 GHz.
 
+## Step 2: in-between frames take the real frame's sun shadow map
+
+Opt-in, the owner's choice on 2026-12-01. Same RecompCore PR (#72), one more commit.
+
+### What a frame does now
+
+For each frame it encodes, real or in-between, `render()` fits the sun shadow map to that frame's camera
+(`post_fx::sun_map()`) and, before each pass of the EFB, draws the pass's casters into every cascade
+([common.cpp:2872–2887](https://github.com/chrissotraidis/RecompCore/blob/d733290f1d47acc12a464c77de5e50099b680890/GXRuntime/graphics/aurora/lib/gfx/common.cpp#L2872-L2887), `encode_sun_map()` at
+[2131](https://github.com/chrissotraidis/RecompCore/blob/d733290f1d47acc12a464c77de5e50099b680890/GXRuntime/graphics/aurora/lib/gfx/common.cpp#L2131)). An in-between frame does it with its blended constants and its own camera. In
+the GPU profile of the owner's Hyrule state the in-between frame's map passes are about 3 ms of the 21.5 ms a
+frame (cascades 1, 2 and 4 listed: 0.9, 0.2 and 2.0 ms); at sea about 0.8 ms of 16.8, in Dragon Roost Cavern
+0.5 ms of 20.4, in the Tower of the Gods about 1 ms of 17.9.
+
+### The reuse
+
+The map lies in the world: each cascade's matrix takes a place in the world to the map, and its centre moves by
+whole texels. The real frame is encoded first, then its in-between frames, so when an in-between frame is encoded
+the map holds the real frame's casters, all of its passes'. With the switch on, an in-between frame keeps the real
+frame's `SunMap` (its world matrices, light and fade) and draws no casters. Its lookups go from each pixel's place
+in the world, found with the in-between frame's own camera, through the real frame's matrices to the real frame's
+map. Everything after the map (the shadows' pass over the screen, the characters' shadow pre-pass, the lit draws)
+runs as before with the map and matrices it is handed.
+
+`frame_interp::RealFrameShare` decides, at a frame's first pass, whether it takes the real frame's: only an
+in-between frame, only with the switch, only when the real frame of its own game frame was the last to draw the
+map and that map is valid. An in-between frame that draws its own (no valid map from its real frame) replaces what
+is held, so a later step doesn't take that for the real frame's.
+
+### What can differ in the picture
+
+- Scenery that stands still: nothing. The same texels of the same map, looked up from the same places.
+- What moved between the two frames (characters, enemies, the boat, swaying trees, anything skinned): its shadow is
+  cast from where the real frame has it, while the in-between frame draws it halfway back to the frame before. On
+  the ground that is a shadow leading its caster by half a game frame's motion; on the caster itself, its own
+  shadow is looked up half a frame's motion away from where it was drawn into the map.
+- The map's edges: the cascades are centred on the real frame's camera, half a frame's camera motion from the
+  in-between frame's.
+- An in-between frame's first EFB pass sees the casters of all the real frame's passes; drawing its own, it saw
+  only its first pass's until the later ones were drawn.
+- With `g_follow` cascades (Wind Waker HD's prepass), the cascades' follow state is advanced once a game frame
+  instead of once a frame.
+
+With the switch off, `RealFrameShare` never lets a frame take another's, and the path is the one before.
+
+### The switch and its test
+
+- RecompCore: `DOL_AURORA_FRAME_INTERP_SUN_MAP_REUSE=1` (`post_fx::sun_map_reuse()`), read once.
+- BlueWake: Config › **Smooth Motion reuses the sun shadow map** (`settings_table.h`, after "Faster effects
+  mask"), off by default, taken at the next start; `tests/settings_table_test.cpp` gains its place and defaults.
+- `frame_interp_test.cpp` gains `RealFrameShare`'s cases: the switch off, a real frame and its in-between frames
+  at every pass and step, the next game frame, a real frame without a usable map, another game frame's map held.
+
+### How it will be measured
+
+On the Deck in Game Mode with the owner's settings, the switch off against on from one build:
+1. Speed, CPU and GPU in the five slots, interleaved (six rounds in slot 2, three in the others): retraces a
+   second, GPU time a frame, GPU busy, power.
+2. Pictures: dumped real and in-between frames of the same game frames, off against on. The real frames must be
+   identical; the in-between frames' differences go into sheets (off, on, difference) for a still scene and for
+   one with Link and the camera moving.
+3. With the switch off, the dumped frames against the build before this step: identical.
+
 ## What would help more
 
 Less power drawn by Smooth Motion as a whole, in the order the measurements suggest:
-- The GPU's second frame (GPU 95 % busy, 17 ms a frame): the in-between frame draws the sun-shadow maps again
-  (2 to 4 ms in the owner's states), which a reuse of the real frame's would save, at the cost of a moving
-  character's shadow lagging half a frame.
+- The GPU's second frame (GPU 95 % busy, 17 ms a frame). Step 2 above takes its sun shadow map passes; the
+  shadows' own pass over the screen and the scene's draws remain.
 - The GX worker (70 to 79 % of a core) and the render worker (40 %), which Smooth Motion loads with the capture
   and the second frame.
 - Automatic render scale ([#659](https://github.com/chrissotraidis/bluewake/pull/659)).

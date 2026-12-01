@@ -1,4 +1,4 @@
-# PRD — Smooth Motion's by-centre pairing through a grid
+# PRD — Smooth Motion's cost in busy scenes
 
 ## Contents
 
@@ -31,14 +31,18 @@ that load, not most of it.
   25 %), and the game runs 1 to 2 % faster (48.35 to 48.85 and 48.7 to 49.7 retraces a second).
 - On by default. `DOL_AURORA_FRAME_INTERP_CENTRE_GRID=0` keeps the old loop (for before/after runs), and `=verify`
   runs both and logs any copy they pick differently.
+- Second step, opt-in: a switch in the menu (Config, "Smooth Motion reuses the sun shadow map", off by default).
+  With it, the in-between frames use the sun shadow map of the game's own frame instead of drawing it again. The
+  scenery's shadows are the same. The shadow of something that moves (Link, an enemy, a swaying tree) can sit half
+  a game frame ahead of it in the in-between frames. It saves the GPU the map's passes in every in-between frame,
+  most where several cascades are drawn (Hyrule).
 
 ## Not in scope
 
 - Bringing those scenes to full speed with Smooth Motion on. That needs less power drawn by Smooth Motion as a
   whole: mostly the GPU's second frame, and the GX and render workers' share of it.
-- Scenes where the GPU is the limit (the owner's Hyrule and Dragon Roost Cavern states reach 60 at 1×, with sun
-  shadows off or with Smooth Motion off). The in-between frame draws the sun-shadow maps again there; reusing the
-  real frame's is a separate change that alters the in-between pictures, and needs the owner's decision.
+- The rest of the in-between frame's GPU cost: the shadows' own pass over the screen, the characters' shadow, the
+  scene's draws.
 
 ## Success
 
@@ -49,8 +53,13 @@ that load, not most of it.
 - Retraces a second in the owner's sea states go up, ahead of the old loop in every launch of an interleaved
   series; no state gets slower. **Met in slot 1** (6 of 6 rounds); **slot 3**: ahead in 2 rounds of 3, level in
   the third.
+- The shadow map switch: less GPU time a frame and more retraces a second in the owner's GPU-bound states (Hyrule
+  first), ahead of the switch off in every launch of an interleaved series; with it off, the same pictures as
+  before; with it on, the in-between frames' differences shown as picture sheets for the owner to judge. **Not
+  measured yet.**
 
 ## Where it stands (2026-12-01)
 
-- Written, tested and measured on the Deck. See the [technical plan](TECH_PLAN.md#results) for the numbers and
-  [progress](PROGRESS.md) for the log.
+- The grid: written, tested and measured on the Deck. See the [technical plan](TECH_PLAN.md#results) for the
+  numbers and [progress](PROGRESS.md) for the log.
+- The shadow map switch: written, with its unit test; not built or measured yet.

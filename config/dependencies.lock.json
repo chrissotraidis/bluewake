@@ -112,9 +112,9 @@
     {
       "id": "recompcore",
       "url": "https://github.com/chrissotraidis/RecompCore",
-      "sha": "4baab7c0ac1a07858a8ab89cf1401f7bf371a206",
+      "sha": "522bfb83064f6bc8f4175efdd3ed21ec742f3982",
       "branch": "bluewake-next",
-      "upstream_pull_request": "https://github.com/chrissotraidis/RecompCore/pull/72 (Smooth Motion's copies paired by centre through a grid, draft; its head, on bluewake-next after #70); before it: https://github.com/chrissotraidis/RecompCore/pull/70 (0.13.0's second batch, on bluewake-next after #66: #68 with #67, then #69; its head); before it: https://github.com/chrissotraidis/RecompCore/pull/66 (merged into bluewake-next as 7d3c18b1): #65, #62, #63, #58, #59, #51, #64 and #54, and a fix for #65 with #51",
+      "upstream_pull_request": "https://github.com/chrissotraidis/RecompCore/pull/72 (Smooth Motion's copies paired by centre through a grid, and its in-between frames taking the real frame's sun shadow map, opt-in; draft; its head, on bluewake-next after #70); before it: https://github.com/chrissotraidis/RecompCore/pull/70 (0.13.0's second batch, on bluewake-next after #66: #68 with #67, then #69; its head); before it: https://github.com/chrissotraidis/RecompCore/pull/66 (merged into bluewake-next as 7d3c18b1): #65, #62, #63, #58, #59, #51, #64 and #54, and a fix for #65 with #51",
       "license": "GPL-3.0",
       "role": "static-recomp runtime (GXRuntime), vendored Aurora renderer at GXRuntime/graphics/aurora, Dolphin DSP donor sources, and the DolRecomp translator as the DolRecomp submodule; the product source for the iPad build (scripts/ios/build_device.sh)",
       "verified": "2026-11-28",
