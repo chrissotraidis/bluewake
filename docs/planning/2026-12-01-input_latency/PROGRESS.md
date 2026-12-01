@@ -17,3 +17,6 @@
   (passes under the sanitizers; added to the audit workflow), the `BLUEWAKE_INPUT_LATENCY` log and the
   `SDL_UpdateGamepads()` refresh before the latch in `main.c` (on by default, `BLUEWAKE_PAD_REFRESH=0` for the
   before runs), and the present hook in `desktop_menu.cpp`. Not built yet.
+- 2026-12-01: the owner asked whether non-gamepad inputs are covered. Mapped each input's path (step 2b in the
+  technical plan): gamepads by step 2, mouse camera motion already fresh, keyboard, mouse buttons, gyro and touch
+  not. The owner kept the order: measure step 2 first, then step 2b in this PR.
