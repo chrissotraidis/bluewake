@@ -30,3 +30,15 @@
   always inlined behind a squared-distance check, cubes the median reach, each draw looking only as far as it can
   be paired, and the scan when that would take more cubes than a quarter of the copies; verify mode also counts
   copies scanned, visited and near. Rebuilding.
+- 2026-12-01: final code (`b44177f6de33`, RecompCore#72 at `cfe455fc44`; its head `4baab7c0ac` only enlarges the
+  test's scenes) measured on the Deck; the numbers are in the
+  [technical plan](TECH_PLAN.md#results). `verify`: 0 different picks in 2.36 million draws in the two sea states
+  (the loop scores 2,000 copies a draw, the grid looks at 158 and scores 17); the other three states have no key
+  large enough for the grid. Dumped frames 600 to 605 identical with the grid and with the loop (24 pictures).
+  Slot 1: 48.35 to 48.85 retraces a second, ahead in six rounds of six; slot 3: 48.7 to 49.7, ahead in two of
+  three and level in one. The helper thread from 40 % of a core to 25 %. `perf stat` on the game thread: the same
+  instructions a retrace with Smooth Motion on and off; on, its clock is 11 % lower (3.07 against 3.45 GHz, the
+  15 W limit) and its instructions a cycle 6 % lower, which is the whole gap from 59.0 to 48.8. The power the grid
+  frees goes mostly to the GPU's clock (1,074 to 1,172 MHz). So the grid is a small gain, and the sea states need
+  Smooth Motion as a whole to draw less power: the GPU's second frame first. CI passes with the tests on Linux
+  and Windows.
