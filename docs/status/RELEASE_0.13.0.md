@@ -15,7 +15,7 @@ player check. Next: the Windows zip and the AppImage on Chris's PC
 
 **December 1:** the Windows zip and the AppImage from Chris's PC (#673) passed the release gate on the Mac after
 downloading them back from the draft, and `SHA256SUMS` is in the draft. Every check before publishing has passed or
-names its gaps.
+names its gaps. Published as `releases/latest` on December 1 at 08:42 UTC.
 
 ## The release
 
@@ -81,9 +81,21 @@ and the drafts #551, #562, #618, #342 and #347.
 | 3 | What changed for PadMint | Passed | `git diff v0.12.0 c4167ab -- padmint.json` is empty; `check_padmint_catalog.py`: the recipe and PadMint both offer macos-arm64, windows-arm64, windows-x86_64 |
 | 4 | Artifacts | Passed | Above: `check_public_assets.sh` (the maintainer's release gate) and PadMint `audit` (PadMint `main` `087a083`, Apple Python 3.9.6) on the IPA, the source zip and `padmint.json`. Build 14's five files were deleted from the draft and these three uploaded on November 28; GitHub's SHA-256 digests match. The Windows zip and the AppImage, uploaded from the PC on November 30, were downloaded back and gated on the Mac on December 1 with only the accepted findings. The draft targets `c4167ab` |
 | 5 | PadMint player check, with the checkout | Passed | PadMint `main` `087a083`, Apple Python 3.9.6, an empty PadMint folder, a clean checkout of `c4167ab`, the release IPA and the GZLE01 disc: passed in 10,558 s (2 h 56 min, November 28, with other builds and an Android emulator running on the same Mac), with local training through the iPhone module, signing and packaging. No catalog changes were listed. The personal build was kept private and its temporary folder moved to the Trash |
-| 6 | Player-facing text | To do after publishing | #641 names 0.13.0's downloads |
+| 6 | Player-facing text | Passed | #641 names 0.13.0's downloads, merged after publishing. The `rg` for "next release" and 0.12.0 finds only history ("since 0.12.0", "through 0.12.0") and older records |
 | 7 | `SHA256SUMS` | Passed | From the draft's five downloads on December 1; `shasum -c` passes, and the copy downloaded back from the draft is identical |
-| 8-12 | After publishing | To do | |
+| 8-12 | After publishing | Below | |
+
+## After publishing
+
+| Check | Status |
+| --- | --- |
+| The tag | `v0.13.0` points at `c4167ab72285ef3fd55e115066c58910510fe0e2`; `releases/latest` is v0.13.0 (published December 1 at 08:42 UTC, on Chris's instruction) |
+| Every asset downloads without signing in and matches `SHA256SUMS` | Passed: all six through `releases/latest/download` with no token (HTTP 200); all five lines of `SHA256SUMS` OK |
+| README and guides name 0.13.0's downloads | #641, rebased on `main` and merged after publishing |
+| PadMint player check without a checkout, from `releases/latest` | Running: `scripts/player-check.sh bluewake ios GZLE01.iso`, PadMint `main` `e5d540d`, Apple Python 3.9.6, an empty PadMint folder and no checkout. Its catalog audit (0 problems) still read v0.12.0's recipe a minute after publishing, which is byte for byte 0.13.0's; the build then cloned v0.13.0 and downloaded the published IPA |
+| PadMint offers what the release builds | Passed: `check_padmint_catalog.py` against PadMint `main`; the recipe and PadMint both offer macos-arm64, windows-arm64, windows-x86_64. No catalog change or PadMint release was needed (`padmint.json` is 0.12.0's) |
+| Replies | Asked to confirm on December 1: #621 and #657 (the door fix, #653), #620 (No heart pulsing and Tab speed-up), #619 (the ultrawide presets), #336 (the texture count), #535 (the Linux panel on an APU). #664 not asked: its Mali-G51 lacks dual-source blending, so the menu fix doesn't make it run |
+| Reports since publishing | To do on December 2 and about December 4 |
 
 **Build 15 on the Mac (M3 Max), November 28:** a personal `--no-train` build of #666 (the release commit's code;
 #655's planning notes and the freeze's docs came after) from Chris's disc. It compiled RecompCore `d733290` with
