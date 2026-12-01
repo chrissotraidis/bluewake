@@ -13,6 +13,10 @@ build 15. The draft's build 14 files are replaced, and nothing from build 14 shi
 player check. Next: the Windows zip and the AppImage on Chris's PC
 ([WINDOWS_BUILD_0.13.0.md](WINDOWS_BUILD_0.13.0.md), build 15), then `SHA256SUMS`, then Chris publishes.
 
+**December 1:** the Windows zip and the AppImage from Chris's PC (#673) passed the release gate on the Mac after
+downloading them back from the draft, and `SHA256SUMS` is in the draft. Every check before publishing has passed or
+names its gaps. Published as `releases/latest` on December 1 at 08:42 UTC.
+
 ## The release
 
 | | |
@@ -29,9 +33,9 @@ player check. Next: the Windows zip and the AppImage on Chris's PC
 | `BlueWake-v0.13.0-ios-unsigned.ipa` | `0250ae0e4f3cd2984989d4cd0a9f239da0e3ef8c74eed13cb0f6e612f2f7ee92` | `build.sh --app-only` on the Mac into a fresh build folder from a clean checkout of `c4167ab` (765 build steps); its provenance names `c4167ab`, unmodified, `containsTranslatedGameCode: false`; RecompCore `d733290` | Pass; PadMint `audit` pass (0 address-named functions) |
 | `BlueWake-v0.13.0-source.zip` | `1dad9514304a1395b884c48f3fe6b35faf4f63dd08ceff11a15aa4832b60b0a0` | `git archive --format=zip --prefix=bluewake-0.13.0/` of `c4167ab` (21 MB; build 14's was 11 MB, the difference is #655's, #658's and #661's pictures in `docs/planning`) | Pass; PadMint `audit` pass (11 address-named functions, as 0.12.0's) |
 | `BlueWake-v0.13.0-padmint.json` | `f9dcb0d04324e1fa94bb2e2aceb27f78c90f21e9cc6bff15711922275e7b5195` | `padmint.json` at `c4167ab`, byte for byte 0.12.0's | Pass; PadMint `audit` pass |
-| `BlueWake-v0.13.0-windows-x64.zip` | To come | Chris's PC, from the release commit and his own disc | |
-| `BlueWake-v0.13.0-linux-x86_64.AppImage` | To come | WSL with Docker on Chris's PC, the CI container | |
-| `SHA256SUMS` | To come | From the files downloaded back from the draft | |
+| `BlueWake-v0.13.0-windows-x64.zip` | `04d187463d0117590a57c7fac0fce4deb9b32a76dbf7c48f74ec2c6bf77f7972` | Chris's PC (CHRIS-MINI), clang 22.1.3, local training, from `c4167ab` and his own disc; module `a8a1fe11…` ([results](WINDOWS_BUILD_0.13.0.md#results-build-15)) | The only finding is the accepted `containsTranslatedGameCode: true`. 39 members: 0.12.0's 35 plus #616's four `stage_select` files; no disc, saves, cards, keys, `nodtool.exe` or signing files; `dsp_rom.bin` identical to 0.12.0's open replacement |
+| `BlueWake-v0.13.0-linux-x86_64.AppImage` | `674753d8a4a7c9cfd28b314436a33e4ad20474179fee195a5a08cca4678151b8` | WSL with Docker on Chris's PC, the CI container (clang 22.1.8), from `c4167ab` and the same disc | Unpacked with `7zz` on the Mac: the same 44 files as 0.12.0's. The gate's only finding is `usr/bin/gGZLE01_recomp.so`'s 708 address-named symbols (the translated game code, accepted); the 43 other files pass. GLIBC 2.38 at most |
+| `SHA256SUMS` | `c4a524583f7ca77cd6da45a58a76b9de6ffbc5cd717357800134f675b1c7593e` | The five lines above, from the files downloaded from the draft on December 1; `shasum -c` passes | Pass |
 
 ## What it contains
 
@@ -73,13 +77,25 @@ and the drafts #551, #562, #618, #342 and #347.
 | # | Check | Status | Evidence |
 | --- | --- | --- | --- |
 | 1 | Scope | Passed | Above; every new setting is off by default except #617's fix (checked on Windows by its author, frames unchanged on the Mac), #625's (Smooth Motion only), #651's slider labels, #649's panel and #665's Android fix |
-| 2 | Windows tasks | To do | WINDOWS_BUILD_0.13.0.md, build 15 |
+| 2 | Windows tasks | Passed, with gaps named | [WINDOWS_BUILD_0.13.0.md](WINDOWS_BUILD_0.13.0.md#results-build-15) a–k, the speed tour (all 31 checkpoints matched, −2.49% to +3.45% per stop) and the AppImage. Scripted with captures, not played by hand. Not checked on Windows: Distance blur starts by arrow keys or a controller (synthetic arrow presses didn't move it), the right stick with Tab, lava rooms and Big Octo with the new switches, the other edge smoothing levels, a physical ultrawide panel, Swift Sail, the boat's zoom and Sail on Z, the door fix |
 | 3 | What changed for PadMint | Passed | `git diff v0.12.0 c4167ab -- padmint.json` is empty; `check_padmint_catalog.py`: the recipe and PadMint both offer macos-arm64, windows-arm64, windows-x86_64 |
-| 4 | Artifacts | Apple-side passed; Windows and Linux to come | Above: `check_public_assets.sh` (the maintainer's release gate) and PadMint `audit` (PadMint `main` `087a083`, Apple Python 3.9.6) on the IPA, the source zip and `padmint.json`. Build 14's five files were deleted from the draft and these three uploaded on November 28; GitHub's SHA-256 digests match. The draft targets `c4167ab` |
+| 4 | Artifacts | Passed | Above: `check_public_assets.sh` (the maintainer's release gate) and PadMint `audit` (PadMint `main` `087a083`, Apple Python 3.9.6) on the IPA, the source zip and `padmint.json`. Build 14's five files were deleted from the draft and these three uploaded on November 28; GitHub's SHA-256 digests match. The Windows zip and the AppImage, uploaded from the PC on November 30, were downloaded back and gated on the Mac on December 1 with only the accepted findings. The draft targets `c4167ab` |
 | 5 | PadMint player check, with the checkout | Passed | PadMint `main` `087a083`, Apple Python 3.9.6, an empty PadMint folder, a clean checkout of `c4167ab`, the release IPA and the GZLE01 disc: passed in 10,558 s (2 h 56 min, November 28, with other builds and an Android emulator running on the same Mac), with local training through the iPhone module, signing and packaging. No catalog changes were listed. The personal build was kept private and its temporary folder moved to the Trash |
-| 6 | Player-facing text | To do after publishing | #641 names 0.13.0's downloads |
-| 7 | `SHA256SUMS` | To do | From the draft's downloads, after the Windows and Linux files are uploaded |
-| 8-12 | After publishing | To do | |
+| 6 | Player-facing text | Passed | #641 names 0.13.0's downloads, merged after publishing. The `rg` for "next release" and 0.12.0 finds only history ("since 0.12.0", "through 0.12.0") and older records |
+| 7 | `SHA256SUMS` | Passed | From the draft's five downloads on December 1; `shasum -c` passes, and the copy downloaded back from the draft is identical |
+| 8-12 | After publishing | Below | |
+
+## After publishing
+
+| Check | Status |
+| --- | --- |
+| The tag | `v0.13.0` points at `c4167ab72285ef3fd55e115066c58910510fe0e2`; `releases/latest` is v0.13.0 (published December 1 at 08:42 UTC, on Chris's instruction) |
+| Every asset downloads without signing in and matches `SHA256SUMS` | Passed: all six through `releases/latest/download` with no token (HTTP 200); all five lines of `SHA256SUMS` OK |
+| README and guides name 0.13.0's downloads | #641, rebased on `main` and merged after publishing |
+| PadMint player check without a checkout, from `releases/latest` | Running: `scripts/player-check.sh bluewake ios GZLE01.iso`, PadMint `main` `e5d540d`, Apple Python 3.9.6, an empty PadMint folder and no checkout. Its catalog audit (0 problems) still read v0.12.0's recipe a minute after publishing, which is byte for byte 0.13.0's; the build then cloned v0.13.0 and downloaded the published IPA |
+| PadMint offers what the release builds | Passed: `check_padmint_catalog.py` against PadMint `main`; the recipe and PadMint both offer macos-arm64, windows-arm64, windows-x86_64. No catalog change or PadMint release was needed (`padmint.json` is 0.12.0's) |
+| Replies | Asked to confirm on December 1: #621 and #657 (the door fix, #653), #620 (No heart pulsing and Tab speed-up), #619 (the ultrawide presets), #336 (the texture count), #535 (the Linux panel on an APU). #664 not asked: its Mali-G51 lacks dual-source blending, so the menu fix doesn't make it run |
+| Reports since publishing | To do on December 2 and about December 4 |
 
 **Build 15 on the Mac (M3 Max), November 28:** a personal `--no-train` build of #666 (the release commit's code;
 #655's planning notes and the freeze's docs came after) from Chris's disc. It compiled RecompCore `d733290` with
