@@ -90,7 +90,7 @@
 #if defined(_WIN32)
 #include <SDL3/SDL_video.h>
 #endif
-#include <SDL3/SDL_gamepad.h>
+#include <SDL3/SDL_events.h>
 
 #ifndef BLUEWAKE_ENABLE_DEVELOPER_TRACING
 #define BLUEWAKE_ENABLE_DEVELOPER_TRACING 0
@@ -4992,12 +4992,15 @@ static bool g_input_log_enabled;
 
 /* Input delay (docs/planning/2026-12-01-input_latency, #493). SDL's controller
    state is refreshed only when its events are pumped: at a present, and on
-   Vulkan at each retrace before the pacing sleep. BLUEWAKE_PAD_REFRESH (on
-   unless "0") refreshes the gamepads right before the latch, so the game reads
-   the controller as it is now; events stay queued for Aurora's poll_events.
+   Vulkan at each retrace before the pacing sleep. BLUEWAKE_INPUT_REFRESH=1
+   (opt-in; Config, "Read input just before the game does") pumps SDL's events
+   right before the latch, so the game reads the
+   controllers and the keyboard as they are now, and applies mouse buttons, the
+   wheel and gyro reports there (mouse_camera.c, early_events.h); the events
+   stay queued for Aurora's poll_events and the menus.
    BLUEWAKE_INPUT_LATENCY=1 logs the state's age at each latch and the time from
    a press's latch to the next presents, with a summary every 10 seconds. */
-static bool g_pad_refresh_enabled = true;
+static bool g_input_refresh_enabled;
 static bool g_input_latency_enabled;
 static bool g_input_latency_service_pumps; // Vulkan: service_present pumps SDL's events
 static InputLatency g_input_latency;
@@ -5023,11 +5026,14 @@ static void host_input_latency_summary(u64 now_ns) {
     const u32 age_max = il_percentile(il->ages_us, ages, 100u);
     const u32 first_med = il_percentile(il->first_us, presses, 50u);
     const u32 first_p95 = il_percentile(il->first_us, presses, 95u);
+    unsigned early_applied = 0u, early_skipped = 0u;
+    bluewake_mouse_camera_early_counts(&early_applied, &early_skipped);
     fprintf(stderr,
             "[input-latency] summary retrace=%llu latches=%u age_us median=%u p95=%u max=%u "
-            "presses=%u latch_to_first_present_us median=%u p95=%u untimed=%u\n",
+            "presses=%u latch_to_first_present_us median=%u p95=%u untimed=%u "
+            "early_events applied=%u skipped_at_present=%u\n",
             (unsigned long long)g_host_retrace_count, ages, age_med, age_p95, age_max, presses,
-            first_med, first_p95, il->dropped);
+            first_med, first_p95, il->dropped, early_applied, early_skipped);
     il_window_reset(il);
     g_input_latency_window_ns = now_ns;
 }
@@ -5096,8 +5102,9 @@ static void host_si_latch_pad_poll(void) {
 
     DolPadState live_pad[4] = {{0}};
     if (g_live_pad_enabled) {
-        if (g_pad_refresh_enabled) {
-            SDL_UpdateGamepads();
+        if (g_input_refresh_enabled) {
+            SDL_PumpEvents(); // gamepads and the keyboard state, and the queue
+            bluewake_mouse_camera_take_early_events();
             if (g_input_latency_enabled)
                 il_note_refresh(&g_input_latency, host_now_ns());
         }
@@ -9071,8 +9078,8 @@ int main(int argc, char** argv) {
     g_input_log_enabled = getenv("BLUEWAKE_INPUT_LOG") != NULL &&
                           strcmp(getenv("BLUEWAKE_INPUT_LOG"), "0") != 0;
     {
-        const char* refresh = getenv("BLUEWAKE_PAD_REFRESH");
-        g_pad_refresh_enabled = refresh == NULL || strcmp(refresh, "0") != 0;
+        const char* refresh = getenv("BLUEWAKE_INPUT_REFRESH");
+        g_input_refresh_enabled = refresh != NULL && strcmp(refresh, "0") != 0;
         const char* latency = getenv("BLUEWAKE_INPUT_LATENCY");
         g_input_latency_enabled = latency != NULL && strcmp(latency, "0") != 0;
         il_init(&g_input_latency);
@@ -9083,9 +9090,9 @@ int main(int argc, char** argv) {
         const char* interp = getenv("DOL_AURORA_FRAME_INTERP");
         if (g_input_latency_enabled)
             fprintf(stderr,
-                    "[input-latency] on: backend=%s pad_refresh=%s refresh_at_retrace=%s "
+                    "[input-latency] on: backend=%s input_refresh=%s refresh_at_retrace=%s "
                     "smooth_motion_at_start=%s (present mode: the [aurora] line above)\n",
-                    api != NULL ? api : "none", g_pad_refresh_enabled ? "on" : "off",
+                    api != NULL ? api : "none", g_input_refresh_enabled ? "on" : "off",
                     g_input_latency_service_pumps ? "yes" : "no",
                     interp != NULL && strcmp(interp, "0") != 0 ? "on" : "off");
     }

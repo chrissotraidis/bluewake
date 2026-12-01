@@ -7,6 +7,7 @@
 #include "settings_menu.h"
 #include "save_state.h"
 #include "stage_select_key.h"
+#include "early_events_peek.h"
 #include "mouse_motion.h"
 #include "stick_zoom.h"
 
@@ -320,9 +321,52 @@ static void observe_gyro(const void* sdl_event, void* user) {
 }
 #endif
 
+// Mouse buttons and the wheel, as the game sees them (observe at the present, or
+// bluewake_mouse_camera_take_early_events at the latch).
+static void apply_mouse_event(const SDL_Event* event) {
+    switch (event->type) {
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        if (g_captured) {
+            if (event->button.button >= 1 && event->button.button <= BW_MOUSE_BUTTONS) {
+                g_buttons_down |= 1u << (event->button.button - 1);
+                g_buttons_latched |= 1u << (event->button.button - 1);
+            }
+        } else if (event->button.button == SDL_BUTTON_LEFT) {
+            // The click that hands over the mouse is not a press.
+            g_window = event->button.windowID;
+            set_captured(true);
+        }
+        break;
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+        if (event->button.button >= 1 && event->button.button <= BW_MOUSE_BUTTONS)
+            g_buttons_down &= ~(1u << (event->button.button - 1));
+        break;
+    case SDL_EVENT_MOUSE_WHEEL:
+        // Away from the player zooms in, whichever way the system scrolls
+        // pages (FLIPPED is macOS's natural scrolling).
+        if (g_captured)
+            g_wheel += event->wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event->wheel.y : event->wheel.y;
+        break;
+    default:
+        break;
+    }
+}
+
+// Step 2b of the input delay plan (early_events.h): with BLUEWAKE_INPUT_REFRESH
+// the latch applies these classes as soon as SDL has them.
+static BwEarlyClass g_early_mouse, g_early_gyro;
+
 static void observe(const void* sdl_event, void* user) {
     (void)user;
     const SDL_Event* event = (const SDL_Event*)sdl_event;
+    // Each event of an early class is checked once, here, whatever happens to
+    // it below: applied at a latch already (early_events.h)?
+    const bool mouse_class = event->type >= SDL_EVENT_MOUSE_BUTTON_DOWN && event->type <= SDL_EVENT_MOUSE_WHEEL;
+    const bool gyro_event =
+        event->type == SDL_EVENT_GAMEPAD_SENSOR_UPDATE && event->gsensor.sensor == SDL_SENSOR_GYRO;
+    const bool applied_early =
+        (mouse_class && bw_early_seen(&g_early_mouse, event->common.timestamp)) ||
+        (gyro_event && bw_early_seen(&g_early_gyro, event->common.timestamp));
     // Before anything can consume it: a controller arriving, leaving or newly
     // recognized may leave player 1 free (controller_ports.h).
     if (event->type == SDL_EVENT_GAMEPAD_ADDED || event->type == SDL_EVENT_GAMEPAD_REMOVED ||
@@ -337,7 +381,7 @@ static void observe(const void* sdl_event, void* user) {
         bw_game_dead_zone(0);
     }
     if (event->type == SDL_EVENT_GAMEPAD_SENSOR_UPDATE) {
-        if (event->gsensor.sensor == SDL_SENSOR_GYRO)
+        if (gyro_event && !applied_early)
             gyro_report(&event->gsensor);
         return;
     }
@@ -363,32 +407,17 @@ static void observe(const void* sdl_event, void* user) {
         return;
     switch (event->type) {
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
-        if (g_captured) {
-            if (event->button.button >= 1 && event->button.button <= BW_MOUSE_BUTTONS) {
-                g_buttons_down |= 1u << (event->button.button - 1);
-                g_buttons_latched |= 1u << (event->button.button - 1);
-            }
-        } else if (event->button.button == SDL_BUTTON_LEFT) {
-            // The click that hands over the mouse is not a press.
-            g_window = event->button.windowID;
-            set_captured(true);
-        }
-        break;
     case SDL_EVENT_MOUSE_BUTTON_UP:
-        if (event->button.button >= 1 && event->button.button <= BW_MOUSE_BUTTONS)
-            g_buttons_down &= ~(1u << (event->button.button - 1));
+    case SDL_EVENT_MOUSE_WHEEL:
+        // Already applied at a latch: once is enough.
+        if (!applied_early)
+            apply_mouse_event(event);
         break;
     case SDL_EVENT_MOUSE_MOTION:
         if (g_captured) {
             g_sum_x += event->motion.xrel;
             g_sum_y += event->motion.yrel;
         }
-        break;
-    case SDL_EVENT_MOUSE_WHEEL:
-        // Away from the player zooms in, whichever way the system scrolls
-        // pages (FLIPPED is macOS's natural scrolling).
-        if (g_captured)
-            g_wheel += event->wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event->wheel.y : event->wheel.y;
         break;
     case SDL_EVENT_KEY_DOWN:
         if (event->key.scancode == SDL_SCANCODE_ESCAPE)
@@ -510,6 +539,40 @@ static bool pad_held(DolPadState* pad) {
     pad->trigger_left = pad->trigger_right = 0;
     pad->analog_a = pad->analog_b = 0;
     return true;
+}
+
+#if !(defined(__APPLE__) && TARGET_OS_IPHONE)
+static void apply_mouse_early(const SDL_Event* event, void* user) {
+    (void)user;
+    apply_mouse_event(event);
+}
+
+static bool is_gyro(const SDL_Event* event) { return event->gsensor.sensor == SDL_SENSOR_GYRO; }
+
+static void apply_gyro_early(const SDL_Event* event, void* user) {
+    (void)user;
+    gyro_report(&event->gsensor);
+}
+#endif
+
+void bluewake_mouse_camera_take_early_events(void) {
+#if !(defined(__APPLE__) && TARGET_OS_IPHONE)
+    // Peeked, not taken: the menus and Aurora still get every event at the
+    // present, where observe() skips what was applied here
+    // (early_events_peek.h). Only when the camera has the mouse; otherwise a
+    // click is the one that hands it over, which stays the present's.
+    if (g_enabled && g_captured && !g_blocked)
+        (void)bw_early_peek_apply(&g_early_mouse, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_WHEEL, NULL,
+                                  apply_mouse_early, NULL);
+    if (g_gyro_on && !g_blocked)
+        (void)bw_early_peek_apply(&g_early_gyro, SDL_EVENT_GAMEPAD_SENSOR_UPDATE, SDL_EVENT_GAMEPAD_SENSOR_UPDATE,
+                                  is_gyro, apply_gyro_early, NULL);
+#endif
+}
+
+void bluewake_mouse_camera_early_counts(unsigned* applied, unsigned* skipped) {
+    *applied = g_early_mouse.applied + g_early_gyro.applied;
+    *skipped = g_early_mouse.skipped + g_early_gyro.skipped;
 }
 
 void bluewake_mouse_camera_block(bool blocked) {

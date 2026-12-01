@@ -44,3 +44,13 @@
   has a "Testing on Windows" section (check out the PR, build with one's own disc, two 2-minute runs with a
   controller, fix off then on, `BLUEWAKE_INPUT_LATENCY=1`, a PowerShell line that prints the log lines) and a
   Windows results table filled from testers' comments. The owner will run it; work goes on meanwhile.
+- 2026-12-01: the owner chose to do step 2b up front, behind one switch that lets testers compare before and
+  after, as an **opt-in in the menu** (Config, "Read input just before the game does", `BLUEWAKE_INPUT_REFRESH=1`,
+  off by default; it replaces `BLUEWAKE_PAD_REFRESH`, which was on by default). Keyboard: pumping at the latch
+  (held keys) rather than feeding Aurora's key latch (which would double a press). Mouse buttons, the wheel and
+  gyro: peeked and applied at the latch, skipped at the present (`early_events.h`, `early_events_peek.h`).
+  Writing the queue test found a flaw in the first version of the skipping (two events with one timestamp: the
+  second would have been lost); fixed by counting the events at the last timestamp. Tests: `early_events_test`
+  and `early_events_peek_test` (pass locally, the second against the build's SDL 3 under sanitizers), the
+  existing `mouse_motion_test` and `settings_table_test` (with the new row) pass. `main.c` and `mouse_camera.c`
+  compile cleanly with the build's flags. Not built or measured yet.

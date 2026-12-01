@@ -115,36 +115,55 @@ suggested in #493.
 
 ## Step 2: refresh the controller before the read
 
-In `host_si_latch_pad_poll()`, before `dol_platform_pad_read()`, call `SDL_UpdateGamepads()`: it updates SDL's
-gamepad state from the devices without taking events off the queue, so Aurora's `poll_events` still handles
-every event (window, keyboard, menus) at the present as it does now. The guest thread is the thread that pumps
-SDL's events, so this is the thread SDL expects. BlueWake's host only: no RecompCore change.
-It is on by default; `BLUEWAKE_PAD_REFRESH=0` turns it off, for the before-and-after runs on one build.
-
-What it doesn't cover: keyboard input reaches Aurora's `PADRead` through key events (`PADLatchKeyEvent` in
-`process_event`), so a keyboard player's presses still wait for a pump that dispatches events. Whether to also
-dispatch events at the latch (`poll_events` at each retrace, with its window and menu handling) is a separate
-decision, after step 1's numbers for the keyboard.
+First version (`354f2e9fb`, measured on the Deck): in `host_si_latch_pad_poll()`, before `dol_platform_pad_read()`,
+`SDL_UpdateGamepads()`, on by default with `BLUEWAKE_PAD_REFRESH=0` to turn it off. Replaced by step 2b's pump
+under one opt-in switch (below): the pump refreshes the gamepads too (SDL's joystick auto-update is left at its
+default), so step 2's numbers carry over.
 
 ## Step 2b: the inputs that arrive as events
 
-After step 2 is measured (the owner's order, 2026-12-01). Step 2 covers gamepads only; the rest reaches the game
-through SDL's events, which Aurora handles at the present:
+Before 2b, only gamepads were fresh; the rest reaches the game through SDL's events, which Aurora handles at the
+present:
 
 | Input | Path | Fresh at the latch |
 | --- | --- | --- |
-| Gamepad buttons, sticks, triggers | SDL's cached gamepad state | Step 2 |
+| Gamepad buttons, sticks, triggers | SDL's cached gamepad state | With the switch |
 | Mouse camera motion | `take_fresh_motion` (`mouse_camera.c`) pumps and takes the motion off the queue | Already |
-| Keyboard keys mapped to the pad | key events → Aurora's `PADLatchKeyEvent` in `process_event` | No |
-| Mouse buttons, wheel | events → the host's event observer | No |
-| Gyro aim | gamepad sensor events → the host's event observer | No |
-| Touch controls (iPhone, iPad, Android) | touch events and the overlay | No |
+| Keyboard keys mapped to the pad | SDL's live keyboard state, plus Aurora's latch of key events (`PADLatchKeyEvent`) | With the switch (held keys) |
+| Mouse buttons, wheel | events → the host's event observer | With the switch |
+| Gyro aim | gamepad sensor events → the host's event observer | With the switch |
+| Touch controls (iPhone, iPad, Android) | touch events and the overlay | No (its own path, later) |
 
-The mouse camera's fix is the pattern: at the latch, pump, and apply the input events early. Keyboard: peek the
-key events (left on the queue, so the menus still get them at the present) and call `PADLatchKeyEvent`, after
-checking that latching a key twice is harmless. Gyro and mouse buttons: run the host's observers on those events
-at the latch. Touch: its own path, last. Measured with the same log, and kept apart from step 2 if it causes
-trouble (event order, the menus, an event seen twice).
+As written, under one switch, **`BLUEWAKE_INPUT_REFRESH=1`**: Config, "Read input just before the game does",
+**off by default** (the owner's choice: an opt-in in the menu), read when BlueWake starts. At the latch:
+
+1. `SDL_PumpEvents()`: SDL's gamepad and keyboard state become current, and new events join the queue.
+2. `bluewake_mouse_camera_take_early_events()`: mouse buttons and the wheel (while the camera has the mouse) and
+   gyro reports are **peeked**, not taken, and applied through the same code the observer uses
+   (`apply_mouse_event`, `gyro_report`). They stay queued for Aurora and the menus.
+3. At the present, `observe()` checks each event of those classes once, first thing, and skips the ones already
+   applied.
+
+**Keyboard taps.** The plan was to feed key events to Aurora's latch at the pad latch. It would double them:
+Aurora feeds the same event to `PADLatchKeyEvent` again at the present, which re-arms the latch after the game saw
+the press, a phantom second press. Pumping makes SDL's live keyboard state (`SDL_GetKeyboardState`, which
+`PADRead` reads beside the latch) current at the latch, which covers every key held longer than about a retrace
+(16.7 ms); a shorter tap still arrives through Aurora's latch at the present, as before. Covering those too would
+need Aurora to skip events the host applied (a RecompCore change), not planned unless the numbers show taps late.
+
+**Applying an event once** (`early_events.h`). Events of one class come off the queue in order with timestamps
+that never go back, but two can share one (a press and its release from one report). Each class keeps the
+timestamp of the last event applied early and how many applied events carry it; at a later latch and at the
+present, an event before it, or one of the first that many at it, was already applied. A class not applied at a
+latch (the mouse not captured, the menu blocking, or a queue of 256 or more of its events) keeps its mark, so
+the present applies those events as before. While a menu is open the guest is held at the present, so no latch
+runs.
+
+**Tests.** `tests/early_events_test.c` (the marks, shared timestamps, classes kept apart; the audit workflow,
+under sanitizers); `tests/early_events_peek_test.c` against SDL's real queue (applied once at the latch, left
+queued, skipped at the present, gyro filtered from other sensors, a full queue left to the present; the Windows
+host workflow, and the host CMake beside `mouse_motion_test`); `tests/settings_table_test.cpp` gains the new
+switch (after "Faster effects mask", off by default, read at start).
 
 ## Step 3: settings, if the numbers support it
 

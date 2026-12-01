@@ -25,9 +25,10 @@ still be up to a retrace (16.7 ms) old.
 1. **Measured delay.** A log switch that reports, for each button press, how long it took to reach the game and
    how long until the first frame drawn after it was presented, so a player's report carries numbers and each
    setting's cost can be measured.
-2. **Fresher controller reads.** The controller state is refreshed right before the game reads it, on every
-   platform. Nothing else about input changes: the same buttons, sticks, bindings, mouse camera and touch
-   controls.
+2. **Fresher input, as an opt-in.** A switch in the menu (Config, "Read input just before the game does", off
+   by default) reads the controller, the keyboard, mouse buttons and gyro aim right before the game takes them,
+   on every platform. Nothing else about input changes: the same buttons, sticks, bindings, mouse camera and
+   touch controls. Touch controls are not covered yet.
 3. **Later, if the numbers support it:** a clearer choice in the menu between the smoothest picture and the
    least delay (Smooth Motion and presenting without waiting for the display already exist as separate
    switches).
@@ -50,4 +51,4 @@ still be up to a retrace (16.7 ms) old.
 
 ## Where it stands (2026-12-01)
 
-- Plan only: input path read, cause found by reading, nothing built or measured yet. See [progress](PROGRESS.md).
+- The switch and the log are written and tested; the gamepad part was measured on a Steam Deck. See [progress](PROGRESS.md).
