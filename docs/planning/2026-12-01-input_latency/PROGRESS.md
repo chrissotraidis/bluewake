@@ -40,3 +40,7 @@
   p95 and max are the pacing sleep. On the Deck (Vulkan) the gain is therefore up to about 12 ms at a press, a few
   ms typical. Not yet measured: presses (latch to present), Smooth Motion on, Direct3D 12 or Metal (the larger
   case). Results in `results/2026-12-01-input-latency-deck` (local).
+- 2026-12-01: the owner asked for Windows test instructions with results posted to the PR: the description now
+  has a "Testing on Windows" section (check out the PR, build with one's own disc, two 2-minute runs with a
+  controller, fix off then on, `BLUEWAKE_INPUT_LATENCY=1`, a PowerShell line that prints the log lines) and a
+  Windows results table filled from testers' comments. The owner will run it; work goes on meanwhile.
