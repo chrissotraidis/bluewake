@@ -53,7 +53,7 @@ RECOMPCORE_URL=https://github.com/chrissotraidis/RecompCore.git
 # 0.13.0's batch (RecompCore #66, merged into bluewake-next as 7d3c18b1): #65, #62, #63, #58, #59, #51, #64 and #54 merged in that order, and a fix for #65 with #51: patches/recompcore/0209-0218; the pin is #66's head.
 # 0.13.0's second batch (RecompCore #70, on bluewake-next after #66): the fast Light distance blur (#67), the faster effects mask (#68) and edge smoothing (#69), all opt-in (irregularthanis): patches/recompcore/0219-0221; the pin is #70's head.
 # Smooth Motion's copies paired by centre through a grid (RecompCore #72, draft): the pin is #72's head until it merges.
-RECOMPCORE_SHA=cf4ae6fb4b4d4dcb0f92e2fe7ff749347d599b4e
+RECOMPCORE_SHA=cfe455fc443a1c7a85087788263268963fafa53a
 DOLRECOMP_SHA=b8b534591cba8ca7cd43943a655ee6e2591cf5de
 DAWN_URL=https://github.com/encounter/dawn/releases/download/v20260618.032059/dawn-ios-arm64.tar.gz
 DAWN_SHA256=ada0bafc173152d80eba7c3b2f9609a71185d5809cbd5dd3251b91a0803a7ae2
