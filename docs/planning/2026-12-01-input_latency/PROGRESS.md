@@ -35,8 +35,8 @@
 
   (Median and p95: the middle 10-second window's; max: the largest in any window.) Speed unchanged: 29.95 to 29.96
   game frames a second in every run, busy and GPU time within run-to-run noise. The pad is latched about 120 times
-  a second, twice a retrace (the retrace's latch after the pacing sleep, and the game's own SI poll write), so
-  about half the "off" latches come right after a pump: the median understates what the game's read sees; the
+  a second, twice a retrace (the retrace's latch after the pacing sleep and a second one not yet traced; the
+  SI poll register write is the likely one), and about half the "off" latches come right after a pump: the median understates what the game's read sees; the
   p95 and max are the pacing sleep. On the Deck (Vulkan) the gain is therefore up to about 12 ms at a press, a few
   ms typical. Not yet measured: presses (latch to present), Smooth Motion on, Direct3D 12 or Metal (the larger
   case). Results in `results/2026-12-01-input-latency-deck` (local).
