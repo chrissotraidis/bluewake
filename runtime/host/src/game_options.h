@@ -36,5 +36,8 @@ const char* bluewake_game_options_describe(u32 position, const char** title, boo
 // Better Wind Waker's "invert camera left and right" is on (the game's C-stick
 // then already turns the camera the way the mouse does).
 bool bluewake_game_options_invert_camera_x(void);
+// The HUD settings (BLUEWAKE_HUD_*) read again: at boot and when one changes.
+// They act through the "hud" option's site, so only while Better Wind Waker is on.
+void bluewake_hud_reload(void);
 
 #endif

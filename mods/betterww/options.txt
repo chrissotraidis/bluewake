@@ -36,6 +36,7 @@ option reveal_sea_chart    15 off Reveal the full sea chart (new games)
 option sea_compass         16 off Correct the sea compass (east and west)
 option hd_triforce         17 off Shorter Triforce quest, as in Wind Waker HD
 option no_heart_pulse      18 off No heart pulsing (the gauge holds still)
+option hud                 19 off The HUD settings (not in this list: on with the mod)
 
 # Instant text: every message draws at once and its timed waits are dropped
 # (native: the message data is patched in memory once it is loaded), and holding
@@ -179,3 +180,10 @@ hook d_a_tbox.rel+0x2764 hd_triforce after 6     # rlwinm r4, r0, 24, 24, 31: th
 # zero alpha dMeter_heartInit leaves it with and is never drawn; the heart's own
 # panes are drawn as before.
 site 0x801F12A4 no_heart_pulse insn 0x60000000 # bl fopMsgM_setNowAlpha: the beat's fade
+
+# The HUD (BlueWake's own, #675): each corner shown or hidden, and a dynamic
+# HUD that fades the corners out when nothing needs them (game_options.c,
+# hook_hud). dMeter_gaugeAlpha is the meter's last step each game frame: every
+# pane's alpha is decided by then, and it is about to apply the hearts' and
+# magic's. The hook is after its prologue, with r3 still the meter.
+hook 0x801FA548 hud before 9                    # stfd f31, 0x50(r1) in dMeter_gaugeAlpha

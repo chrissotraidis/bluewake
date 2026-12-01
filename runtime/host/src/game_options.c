@@ -20,6 +20,7 @@ enum {
     HOOK_HD_TRIFORCE = 6,
     HOOK_SAIL_STEADY = 7,
     HOOK_ART_FIX = 8,
+    HOOK_HUD = 9,
 };
 
 typedef u32 (*NativeHookFn)(CPUState* ctx, u32 id);
@@ -135,6 +136,233 @@ static u32 hook_hd_triforce(CPUState* cpu) {
     return 0u;
 }
 
+// The HUD (BLUEWAKE_HUD_*, docs/MODS.md "HUD"): each corner shown or hidden,
+// and with Dynamic on, the corners left shown fade out when nothing needs
+// them. The hook is at the start of dMeter_gaugeAlpha, the meter's last step
+// each game frame (r3 the meter): every pane's alpha for the frame is decided
+// by then, and the hearts' and magic's (0x2FBC, 0x2FC0) are about to be
+// applied. A pane's alpha is a byte at +0x35, the panes 0x38 apart.
+enum { HUD_UL, HUD_UR, HUD_LR, HUD_CROSS, HUD_CAMERA, HUD_GROUPS };
+
+static struct {
+    bool dynamic;
+    u8 corner[4];  // upper left, upper right, lower left (0 shown, 1 map only, 2 hidden), lower right
+} g_hud;
+
+typedef struct HudRange {
+    u16 first, end;  // meter offsets: the panes from first up to end
+    u8 group;        // HUD_UR, HUD_LR, HUD_CROSS or HUD_GROUPS for the lower left's other panes
+} HudRange;
+
+static const HudRange kHudPanes[] = {
+    {0x1CC8u, 0x2A20u, HUD_UR},      // R, B, A, X, Y, Z, their counts and the arrows
+    {0x1980u, 0x1CC8u, HUD_LR},      // the keys and the rupees
+    {0x2A20u, 0x2A90u, HUD_LR},      // the wallet
+    {0x02C0u, 0x02F8u, HUD_CROSS},   // the D-pad cross
+    {0x0100u, 0x01A8u, HUD_CROSS},   // the D-pad's labels round the minimap
+    {0x02F8u, 0x0330u, HUD_GROUPS},  // the wind arrow by the minimap
+    {0x1210u, 0x1980u, HUD_GROUPS},  // the sea compass and the clock
+};
+enum { HUD_PANE_COUNT = 61 + 15 + 2 + 1 + 3 + 1 + 34 };  // kHudPanes' panes
+
+// The meter's particle emitters (JPABaseEmitter pointers) and their corners.
+static const struct {
+    u16 offset;
+    u8 group;
+} kHudEmitters[] = {
+    {0x2F20u, HUD_LR},  // mpRupyParticle: the rupees' sparkle
+    {0x2F24u, HUD_UR},  // the light and magic arrows' glows on the item buttons
+    {0x2F28u, HUD_UR},
+    {0x2F2Cu, HUD_UR},  // Forest Water's sparkles on its button
+    {0x2F30u, HUD_UR},
+};
+enum { HUD_EMITTER_COUNT = sizeof kHudEmitters / sizeof kHudEmitters[0] };
+
+static struct {
+    u32 meter;
+    u8 seen[HUD_PANE_COUNT], wrote[HUD_PANE_COUNT];
+    bool valid[HUD_PANE_COUNT];
+    u32 emitter[HUD_EMITTER_COUNT];
+    u8 emitter_seen[HUD_EMITTER_COUNT], emitter_wrote[HUD_EMITTER_COUNT];
+    bool emitter_valid[HUD_EMITTER_COUNT];
+    float level[HUD_GROUPS];
+    u16 hold[HUD_GROUPS];
+    u8 hp, max_hp, magic, keys, camera_icon;
+    u16 rupees;
+} g_hud_state;
+
+enum { HUD_HOLD_FRAMES = 90 };  // about 3 seconds after the last reason to show
+static const float kHudFadeIn = 1.0f / 5.0f, kHudFadeOut = 1.0f / 18.0f;
+
+static int hud_env(const char* key) {
+    const char* value = getenv(key);
+    return value != NULL && value[0] != '\0' ? atoi(value) : 0;
+}
+
+void bluewake_hud_reload(void) {
+    g_hud.dynamic = hud_env("BLUEWAKE_HUD_DYNAMIC") != 0;
+    g_hud.corner[0] = (u8)(hud_env("BLUEWAKE_HUD_UPPER_LEFT") != 0 ? 2 : 0);
+    g_hud.corner[1] = (u8)(hud_env("BLUEWAKE_HUD_UPPER_RIGHT") != 0 ? 2 : 0);
+    const int lower_left = hud_env("BLUEWAKE_HUD_LOWER_LEFT");
+    g_hud.corner[2] = (u8)(lower_left < 0 || lower_left > 2 ? 0 : lower_left);
+    g_hud.corner[3] = (u8)(hud_env("BLUEWAKE_HUD_LOWER_RIGHT") != 0 ? 2 : 0);
+    fprintf(stderr, "[hud] upper left %s, upper right %s, lower left %s, lower right %s, dynamic %s\n",
+            g_hud.corner[0] ? "hidden" : "shown", g_hud.corner[1] ? "hidden" : "shown",
+            g_hud.corner[2] == 2 ? "hidden" : g_hud.corner[2] == 1 ? "map only" : "shown",
+            g_hud.corner[3] ? "hidden" : "shown", g_hud.dynamic ? "on" : "off");
+}
+
+// One group's fade: in over 5 frames when shown for a reason, held 3 seconds,
+// out over 18; eased as the game eases its own HUD's fades (squared).
+static float hud_fade(u32 group, bool wanted) {
+    if (wanted)
+        g_hud_state.hold[group] = HUD_HOLD_FRAMES;
+    float level = g_hud_state.level[group];
+    if (g_hud_state.hold[group] > 0u) {
+        --g_hud_state.hold[group];
+        level = level + kHudFadeIn > 1.0f ? 1.0f : level + kHudFadeIn;
+    } else {
+        level = level - kHudFadeOut < 0.0f ? 0.0f : level - kHudFadeOut;
+    }
+    g_hud_state.level[group] = level;
+    return level * level;
+}
+
+static void scale_f32(CPUState* cpu, u32 address, float factor) {
+    float value = f32_from_bits(mem_read32(cpu, address)) * factor;
+    u32 bits;
+    memcpy(&bits, &value, sizeof bits);
+    mem_write32(cpu, address, bits);
+}
+
+static u32 hook_hud(CPUState* cpu) {
+    const u32 meter = cpu->gpr[3];
+    if (meter != g_hud_state.meter) {  // a new meter: start with everything shown
+        memset(&g_hud_state, 0, sizeof g_hud_state);
+        g_hud_state.meter = meter;
+        for (u32 group = 0; group < HUD_GROUPS; ++group) {
+            g_hud_state.level[group] = 1.0f;
+            g_hud_state.hold[group] = HUD_HOLD_FRAMES;
+        }
+    }
+    // Paused, the game's own HUD stays as it is, every corner.
+    if (mem_read8(cpu, 0x803F7097u) != 0u)  // dMenu_pause
+        return 0u;
+
+    // Why each group would show: a fight near by (the battle music's test,
+    // dAttention_c's nearest enemy at 0x803CA57C) or a lock-on; the hearts or
+    // magic changing; X, Y or Z pressed; rupees or keys counted up or down; the
+    // D-pad pressed or the cross changing its layout.
+    const bool fight = f32_from_bits(mem_read32(cpu, 0x803CA57Cu)) < 10000.0f || mem_read8(cpu, 0x803CA428u) == 1u;
+    const u8 hp = mem_read8(cpu, meter + 0x301Fu), max_hp = mem_read8(cpu, meter + 0x301Eu);
+    const u8 magic = mem_read8(cpu, 0x803C4C1Cu);  // the save's magic
+    const bool flying = (mem_read32(cpu, meter + 0x3004u) & 0x40000u) != 0u;  // Medli's or Makar's flight gauge
+    const bool life = mem_read16(cpu, meter + 0x300Au) != 0u || mem_read16(cpu, meter + 0x300Cu) != 0u ||
+                      hp != g_hud_state.hp || max_hp != g_hud_state.max_hp || magic != g_hud_state.magic || flying;
+    const u8 trig = mem_read8(cpu, 0x803A4E22u), trig2 = mem_read8(cpu, 0x803A4E23u);  // pad 0's new presses
+    const bool item = (trig & 0x08u) != 0u || (trig2 & 0x60u) != 0u;
+    // A camera icon under the buttons (dMap_c::mIconDispMode: the free
+    // camera's or the look-around one) coming on or changing: it shows alone.
+    const u8 camera_icon = mem_read8(cpu, 0x803F6A96u);
+    const bool camera = camera_icon != 0u && camera_icon != g_hud_state.camera_icon;
+    g_hud_state.camera_icon = camera_icon;
+    const u16 rupees = mem_read16(cpu, meter + 0x3008u);
+    const u8 keys = mem_read8(cpu, meter + 0x301Du);
+    const bool wallet = mem_read32(cpu, meter + 0x2FFCu) != 0u || mem_read16(cpu, meter + 0x300Eu) != 0u ||
+                        rupees != g_hud_state.rupees || keys != g_hud_state.keys;
+    const bool dpad = (trig & 0xF0u) != 0u || mem_read16(cpu, meter + 0x02C0u + 0x36u) != 0u;
+    g_hud_state.hp = hp;
+    g_hud_state.max_hp = max_hp;
+    g_hud_state.magic = magic;
+    g_hud_state.rupees = rupees;
+    g_hud_state.keys = keys;
+
+    float factor[HUD_GROUPS + 1];
+    factor[HUD_UL] = hud_fade(HUD_UL, fight || life);
+    factor[HUD_UR] = hud_fade(HUD_UR, fight || item);
+    factor[HUD_LR] = hud_fade(HUD_LR, wallet);
+    factor[HUD_CROSS] = hud_fade(HUD_CROSS, dpad);
+    factor[HUD_CAMERA] = hud_fade(HUD_CAMERA, camera);
+    if (!g_hud.dynamic)
+        factor[HUD_UL] = factor[HUD_UR] = factor[HUD_LR] = factor[HUD_CROSS] = factor[HUD_CAMERA] = 1.0f;
+    if (factor[HUD_CAMERA] < factor[HUD_UR])  // shown with the buttons too
+        factor[HUD_CAMERA] = factor[HUD_UR];
+    if (g_hud.corner[0])
+        factor[HUD_UL] = 0.0f;
+    if (g_hud.corner[1])
+        factor[HUD_UR] = factor[HUD_CAMERA] = 0.0f;
+    if (g_hud.corner[3])
+        factor[HUD_LR] = 0.0f;
+    if (g_hud.corner[2])
+        factor[HUD_CROSS] = 0.0f;
+    factor[HUD_GROUPS] = g_hud.corner[2] == 2u ? 0.0f : 1.0f;
+
+    // The hearts' and magic's alpha, which this function applies next.
+    if (factor[HUD_UL] < 1.0f) {
+        scale_f32(cpu, meter + 0x2FBCu, factor[HUD_UL]);
+        scale_f32(cpu, meter + 0x2FC0u, factor[HUD_UL]);
+    }
+    // The minimap's own alpha (dMap_c::mAlpha), set by dMeter_menuPlusMove each frame.
+    if (factor[HUD_GROUPS] == 0.0f)
+        mem_write8(cpu, 0x803F6A89u, 0u);
+    // The camera icons under the buttons (the free camera's, and the look-around
+    // one), drawn by the map and set afresh each frame before this by
+    // mapCtrlDisp_c::moveMapCtrlDisp: shown alone when they come on or change,
+    // and with the buttons; gone when the upper right is Hidden
+    // (dMap_c::mIconDispMode, mIconFreeAlpha, mIconSelfAlpha).
+    if (factor[HUD_CAMERA] < 1.0f) {
+        if (factor[HUD_CAMERA] == 0.0f)
+            mem_write8(cpu, 0x803F6A96u, 0u);
+        mem_write8(cpu, 0x803F6A97u, (u8)(mem_read8(cpu, 0x803F6A97u) * factor[HUD_CAMERA] + 0.5f));
+        mem_write8(cpu, 0x803F6A98u, (u8)(mem_read8(cpu, 0x803F6A98u) * factor[HUD_CAMERA] + 0.5f));
+    }
+    // The panes. A pane the game did not set again this frame still holds what
+    // was written last frame: it is scaled from what the game set before.
+    u32 slot = 0u;
+    for (u32 r = 0; r < sizeof kHudPanes / sizeof kHudPanes[0]; ++r) {
+        const float f = factor[kHudPanes[r].group];
+        for (u32 offset = kHudPanes[r].first; offset < kHudPanes[r].end && slot < HUD_PANE_COUNT;
+             offset += 0x38u, ++slot) {
+            const u32 address = meter + offset + 0x35u;
+            const u8 now = mem_read8(cpu, address);
+            u8 game = now;
+            if (g_hud_state.valid[slot] && now == g_hud_state.wrote[slot])
+                game = g_hud_state.seen[slot];
+            const u8 out = (u8)(game * f + 0.5f);
+            if (out != now)
+                mem_write8(cpu, address, out);
+            g_hud_state.seen[slot] = game;
+            g_hud_state.wrote[slot] = out;
+            g_hud_state.valid[slot] = true;
+        }
+    }
+    // The HUD's particles, which are emitters, not panes: the rupees' sparkle
+    // and the item buttons' glows (light arrows, Forest Water). Each is scaled
+    // by its emitter's global alpha (JPABaseEmitter::mGlobalPrmColor.a, +0x1FF),
+    // kept as the panes' are: from what the game set, never compounded.
+    for (u32 e = 0; e < HUD_EMITTER_COUNT; ++e) {
+        const u32 emitter = mem_read32(cpu, meter + kHudEmitters[e].offset);
+        if (emitter != g_hud_state.emitter[e]) {
+            g_hud_state.emitter[e] = emitter;
+            g_hud_state.emitter_valid[e] = false;
+        }
+        if (emitter < 0x80000000u || emitter >= 0x81800000u)
+            continue;
+        const u32 address = emitter + 0x1FFu;
+        const u8 now = mem_read8(cpu, address);
+        u8 game = now;
+        if (g_hud_state.emitter_valid[e] && now == g_hud_state.emitter_wrote[e])
+            game = g_hud_state.emitter_seen[e];
+        const u8 out = (u8)(game * factor[kHudEmitters[e].group] + 0.5f);
+        if (out != now)
+            mem_write8(cpu, address, out);
+        g_hud_state.emitter_seen[e] = game;
+        g_hud_state.emitter_wrote[e] = out;
+        g_hud_state.emitter_valid[e] = true;
+    }
+    return 0u;
+}
+
 static u32 native_hook(CPUState* cpu, u32 id) {
     // The first call of each hook is logged: it shows a setting's code ran.
     static u32 seen;
@@ -172,6 +400,8 @@ static u32 native_hook(CPUState* cpu, u32 id) {
         if (g_art_fix_window != NULL)
             cpu->gpr[4] = g_art_fix_window(cpu->gpr[4]);
         return 0u;
+    case HOOK_HUD:
+        return hook_hud(cpu);
     default:
         return 0u;
     }
@@ -243,6 +473,10 @@ void bluewake_game_options_enable(void* lib, CPUState* cpu, bool mod_enabled, Bl
             g_invert_camera_x = index;
         else if (strcmp(name, "swift_sail") == 0)
             swift = index;
+        // The HUD's site has no switch in Better Wind Waker's list: the HUD
+        // settings decide what it does, and it does nothing at their defaults.
+        if (strcmp(name, "hud") == 0)
+            on = mod_enabled;
         g_flags[index] = on ? 1u : 0u;
         if (on)
             snprintf(list + strlen(list), sizeof list - strlen(list), "%s%s", list[0] ? "," : "", name);
@@ -252,6 +486,7 @@ void bluewake_game_options_enable(void* lib, CPUState* cpu, bool mod_enabled, Bl
         g_flags[swift] = 1u;
     const u32 written = writes ? writes(write_guest, cpu) : 0u;
     fprintf(stderr, "[options] %s (%u values written)\n", list[0] ? list : "none", written);
+    bluewake_hud_reload();
 }
 
 bool bluewake_game_options_invert_camera_x(void) { return option_on(g_invert_camera_x); }
@@ -261,9 +496,10 @@ const char* bluewake_game_options_describe(u32 position, const char** title, boo
     u32 index = 0u, defaults = 0u;
     const char* text = NULL;
     const char* name = NULL;
+    // The HUD's option is left out too (its settings are the HUD rows).
     for (u32 i = 0u, shown = 0u; g_option != NULL; ++i) {
         name = g_option(i, &index, &defaults, &text);
-        if (name == NULL || (defaults != 2u && shown++ == position))
+        if (name == NULL || (defaults != 2u && strcmp(name, "hud") != 0 && shown++ == position))
             break;
     }
     if (name == NULL)

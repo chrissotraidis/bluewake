@@ -41,6 +41,7 @@ extern "C" {
 #include "save_state.h"
 #include "sprint.h"
 #include "turbo.h"
+void bluewake_hud_reload(void);  // game_options.c
 }
 
 #include "gxruntime/aurora_backend.h"
@@ -115,6 +116,11 @@ const char* const kShadowShown[] = {"As in HD", "Lighter", "Much lighter"};
 const char* const kShadowStored[] = {"1", "0.8", "0.6"};
 const char* const kTextSizeShown[] = {"Smaller", "Normal", "Large", "Larger", "Largest"};
 const char* const kTextSizeStored[] = {"0.85", "1", "1.15", "1.3", "1.5"};
+// The HUD's corners (BLUEWAKE_HUD_*); the lower left can keep the minimap alone.
+const char* const kHudCornerShown[] = {"Shown", "Hidden"};
+const char* const kHudCornerStored[] = {"0", "1"};
+const char* const kHudMapShown[] = {"Shown", "Map only", "Hidden"};
+const char* const kHudMapStored[] = {"0", "1", "2"};
 // The frame rate's three modes, and the panel's numbers (perf_monitor.h).
 const char* const kPerfShown[] = {"Off", "Frame rate", "Full panel"};
 const char* const kPerfStored[] = {"off", "fps", "full"};
@@ -335,6 +341,7 @@ void apply_live() {
     bluewake_forest_water_reload();
     bluewake_hd_look_reload();
     bluewake_dpad_menus_reload();
+    bluewake_hud_reload();
 }
 
 // Applied the moment a setting changes, from its variable. A setting this
@@ -389,6 +396,8 @@ void apply_now(const bw_settings::Setting& s) {
     }
     else if (std::strcmp(key, "BLUEWAKE_DPAD_MENUS") == 0)
         bluewake_dpad_menus_reload();
+    else if (std::strncmp(key, "BLUEWAKE_HUD_", 13) == 0)
+        bluewake_hud_reload();
     // Everything the mouse, the sticks and gyro aiming do is read back together.
     else if (std::strncmp(key, "BLUEWAKE_MOUSE_", 15) == 0 || std::strncmp(key, "BLUEWAKE_STICK_", 15) == 0 ||
              std::strncmp(key, "BLUEWAKE_GYRO_", 14) == 0 || std::strcmp(key, "BLUEWAKE_AIM_INVERT_Y") == 0 ||
@@ -849,6 +858,18 @@ bool choices(const char* key, const char* const** shown, const char* const** sto
         *shown = bw_desktop::kTextSizeShown;
         *stored = bw_desktop::kTextSizeStored;
         *count = 5;
+        return true;
+    }
+    if (std::strcmp(key, "BLUEWAKE_HUD_LOWER_LEFT") == 0) {
+        *shown = bw_desktop::kHudMapShown;
+        *stored = bw_desktop::kHudMapStored;
+        *count = 3;
+        return true;
+    }
+    if (std::strncmp(key, "BLUEWAKE_HUD_", 13) == 0) {
+        *shown = bw_desktop::kHudCornerShown;
+        *stored = bw_desktop::kHudCornerStored;
+        *count = 2;
         return true;
     }
     return false;
