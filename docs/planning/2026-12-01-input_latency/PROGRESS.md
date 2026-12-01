@@ -69,3 +69,9 @@
   per-press lines and the mouse and gyro paths stayed idle (no events applied early); Smooth Motion was off.
   The PR description now carries these and waits for a Windows tester. Results in
   `results/2026-12-01-input-refresh-deck` and `-desktop` (local).
+- 2026-12-01: the test build on the owner's Deck as the launcher (log on, switch in the menu). The owner played
+  five short sessions, Smooth Motion on: off 3 (26 presses), on 2 (36 presses). Age at the latch: off median 0.80
+  ms, p95 6.02, largest 36.1 (a window after a save state loaded; 23.0 just after boot); on 0.02 / 0.03 / 0.09.
+  Latch to the 1st / 2nd / 3rd present after a press (median): off 4.9 / 41.6 / 75.3 ms, on 3.1 / 37.0 / 72.1
+  (unchanged by design: the switch acts before the latch). Logs in `results/2026-12-01-input-refresh-deck-play`
+  (local).
