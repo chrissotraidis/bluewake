@@ -92,6 +92,11 @@ void bluewake_mouse_camera_reload(void);
 // The Windows options overlay applies these directly and blocks gameplay input.
 void bluewake_mouse_camera_configure(bool enabled, double sensitivity, bool invert_y);
 void bluewake_mouse_camera_block(bool blocked);
+// At the pad latch, after SDL's events were pumped (BLUEWAKE_INPUT_REFRESH): mouse buttons, the wheel and gyro
+// reports apply now instead of at the next present, and are skipped there (early_events.h).
+void bluewake_mouse_camera_take_early_events(void);
+// Events applied early, and seen again at the present and skipped, since the start.
+void bluewake_mouse_camera_early_counts(unsigned* applied, unsigned* skipped);
 // When a menu closes: the controller's buttons, sticks and triggers stay at
 // rest for the game until they have all been let go, so the press that closed
 // the menu (B, or A on a button) doesn't reach the game.
