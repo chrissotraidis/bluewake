@@ -54,3 +54,18 @@
   and `early_events_peek_test` (pass locally, the second against the build's SDL 3 under sanitizers), the
   existing `mouse_motion_test` and `settings_table_test` (with the new row) pass. `main.c` and `mouse_camera.c`
   compile cleanly with the build's flags. Not built or measured yet.
+- 2026-12-01: built `9d0d5d5f5` (host only, over the first build). Measured the switch off (A) and on (B) on the
+  Steam Deck (Game Mode, docked) and the Linux desktop (X11, on screen), same states and runs as before. Age of
+  SDL's state at the latch, median / p95 / max in ms:
+
+  | Scene | Deck off | Deck on | Desktop off | Desktop on |
+  | --- | --- | --- | --- | --- |
+  | Outset | 0.11 / 3.60 / 7.91 | 0.02 / 0.03 / 0.15 | 8.27 / 11.26 / 12.71 | 0.00 / 0.00 / 0.01 |
+  | Play state | 0.10 / 7.88 / 12.13 | 0.02 / 0.03 / 0.08 | 9.60 / 12.63 / 15.31 | 0.00 / 0.00 / 0.01 |
+  | Rainy Windfall | 3.37 / 8.52 / 9.71 | 0.02 / 0.03 / 0.06 | 9.84 / 12.34 / 12.75 | 0.00 / 0.00 / 0.02 |
+  | DRC ash | 3.83 / 8.27 / 11.44 | 0.02 / 0.03 / 0.09 | 11.52 / 13.28 / 15.03 | 0.00 / 0.00 / 0.02 |
+
+  29.88 to 29.97 game frames a second everywhere; busy and GPU time unchanged. Nobody pressed anything, so the
+  per-press lines and the mouse and gyro paths stayed idle (no events applied early); Smooth Motion was off.
+  The PR description now carries these and waits for a Windows tester. Results in
+  `results/2026-12-01-input-refresh-deck` and `-desktop` (local).
