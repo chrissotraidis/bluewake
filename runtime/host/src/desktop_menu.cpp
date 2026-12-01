@@ -27,6 +27,8 @@
 
 // The host's modules are C.
 extern "C" {
+// main.c: times each game-frame present for BLUEWAKE_INPUT_LATENCY (input_latency.h).
+void bluewake_input_latency_present(void);
 #include "climb.h"
 #include "letterbox.h"
 #include "opening.h"
@@ -1448,6 +1450,7 @@ void draw_performance_panel(const bw_platform::Look& look) {
 
 // Every presented frame, on the main thread, inside Aurora's frame.
 void draw(void*) {
+    bluewake_input_latency_present(); // first, so the menu's own work is not in the time
     SDL_Window* window = game_window();
     if (window == nullptr)
         return;

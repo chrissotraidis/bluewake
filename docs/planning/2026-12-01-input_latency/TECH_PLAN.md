@@ -98,6 +98,16 @@ every 10 s), in the host:
   three presents (the game's reaction is in one of them; which one depends on the game's frame phase).
 - **Settings in the header line:** backend, present mode, Smooth Motion and its rate, the display's refresh.
 
+As written (`runtime/host/src/input_latency.h`, pure and tested by `tests/input_latency_test.c`; wired in
+`main.c`): the refreshes it sees are the gamepad refresh before the latch (step 2), `service_present` on Vulkan,
+and each game-frame present, timed from the host overlay callback (`desktop_menu.cpp`'s `draw`, inside the frame
+just before it is submitted; Aurora pumps right after the submit, so an age measured from a present is overstated
+by the submit's time). That callback is the desktop menu's, so presents are timed on Windows, Linux and the Mac,
+not on iPhone, iPad or Android; Smooth Motion's in-between frames are drawn by the render worker and are not
+counted. Lines: `[input-latency] on: …` once, `[input-latency] press buttons=… latch_to_present_us=a,b,c` per
+press (channel 0, the buttons the game gets), and `[input-latency] summary …` every 10 s (latches, age median,
+95th percentile and maximum, presses, latch to first present median and 95th percentile).
+
 A scripted press through the virtual pad (no SDL involved) gives the latch-to-present part alone, repeatably.
 The end-to-end check is a slow-motion video (thumb and screen in view) on the Steam Deck in Game Mode, as Chris
 suggested in #493.
@@ -108,6 +118,7 @@ In `host_si_latch_pad_poll()`, before `dol_platform_pad_read()`, call `SDL_Updat
 gamepad state from the devices without taking events off the queue, so Aurora's `poll_events` still handles
 every event (window, keyboard, menus) at the present as it does now. The guest thread is the thread that pumps
 SDL's events, so this is the thread SDL expects. BlueWake's host only: no RecompCore change.
+It is on by default; `BLUEWAKE_PAD_REFRESH=0` turns it off, for the before-and-after runs on one build.
 
 What it doesn't cover: keyboard input reaches Aurora's `PADRead` through key events (`PADLatchKeyEvent` in
 `process_event`), so a keyboard player's presses still wait for a pump that dispatches events. Whether to also
