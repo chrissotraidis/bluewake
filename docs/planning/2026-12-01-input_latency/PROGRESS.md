@@ -75,3 +75,8 @@
   Latch to the 1st / 2nd / 3rd present after a press (median): off 4.9 / 41.6 / 75.3 ms, on 3.1 / 37.0 / 72.1
   (unchanged by design: the switch acts before the latch). Logs in `results/2026-12-01-input-refresh-deck-play`
   (local).
+- 2026-12-01: the owner on the switch: "very subtle on the Deck; sometimes I feel the difference, sometimes
+  not; more demanding scenes make the difference more noticeable." A likely reason, not yet measured: the pump at
+  each retrace on Vulkan is throttled to once every 8 ms, and in demanding scenes retraces come in bursts as the
+  game catches up, so latches in a burst read older state (the largest ages were after boot and a state load).
+  Worth a heavy-scene run with the per-window ages beside `[perf]` rates. The test build stays on the Deck.
