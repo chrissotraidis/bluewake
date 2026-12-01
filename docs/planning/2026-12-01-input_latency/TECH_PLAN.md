@@ -9,6 +9,7 @@
 - [Where the delay comes from](#where-the-delay-comes-from)
 - [Step 1: measure](#step-1-measure)
 - [Step 2: refresh the controller before the read](#step-2-refresh-the-controller-before-the-read)
+- [Step 2b: the inputs that arrive as events](#step-2b-the-inputs-that-arrive-as-events)
 - [Step 3: settings, if the numbers support it](#step-3-settings-if-the-numbers-support-it)
 - [Verification](#verification)
 - [Risks and open questions](#risks-and-open-questions)
@@ -124,6 +125,26 @@ What it doesn't cover: keyboard input reaches Aurora's `PADRead` through key eve
 `process_event`), so a keyboard player's presses still wait for a pump that dispatches events. Whether to also
 dispatch events at the latch (`poll_events` at each retrace, with its window and menu handling) is a separate
 decision, after step 1's numbers for the keyboard.
+
+## Step 2b: the inputs that arrive as events
+
+After step 2 is measured (the owner's order, 2026-12-01). Step 2 covers gamepads only; the rest reaches the game
+through SDL's events, which Aurora handles at the present:
+
+| Input | Path | Fresh at the latch |
+| --- | --- | --- |
+| Gamepad buttons, sticks, triggers | SDL's cached gamepad state | Step 2 |
+| Mouse camera motion | `take_fresh_motion` (`mouse_camera.c`) pumps and takes the motion off the queue | Already |
+| Keyboard keys mapped to the pad | key events → Aurora's `PADLatchKeyEvent` in `process_event` | No |
+| Mouse buttons, wheel | events → the host's event observer | No |
+| Gyro aim | gamepad sensor events → the host's event observer | No |
+| Touch controls (iPhone, iPad, Android) | touch events and the overlay | No |
+
+The mouse camera's fix is the pattern: at the latch, pump, and apply the input events early. Keyboard: peek the
+key events (left on the queue, so the menus still get them at the present) and call `PADLatchKeyEvent`, after
+checking that latching a key twice is harmless. Gyro and mouse buttons: run the host's observers on those events
+at the latch. Touch: its own path, last. Measured with the same log, and kept apart from step 2 if it causes
+trouble (event order, the menus, an event seen twice).
 
 ## Step 3: settings, if the numbers support it
 
