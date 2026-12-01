@@ -1,6 +1,6 @@
 # What we're doing
 
-The dated plan, and the five-step loop every session follows. Owner: Chris. Updated November 22, 2026. The ranked
+The dated plan, and the five-step loop every session follows. Owner: Chris. Updated December 1, 2026. The ranked
 backlog is [PRIORITIES.md](PRIORITIES.md), the speed strategy and its runbook are [PERFORMANCE.md](PERFORMANCE.md),
 and the standards everything is held to are in [DIRECTION.md](DIRECTION.md). The daily sections from October 11 to
 15, with every measurement, are kept in [status/GOAL_LOOP_2026-10-15.md](status/GOAL_LOOP_2026-10-15.md).
@@ -30,6 +30,20 @@ The full reasoning is in [PERFORMANCE.md](PERFORMANCE.md#the-plan). In short:
 | 1. Lean what we have, and catch up with Elliott | 0.7.0 and the next two weeks | Lean block copies (the default since 0.7.0), draw fusion, his faster loads and natives rounds 4, 5 and 7, his upload changes, hidden symbols, Smooth Motion pacing | Faster on the benchmark, and the game plays the same |
 | 2. Behavior, not cycles | 0.8 (weeks) | Lighter timing, natives that remove round trips, cached display lists | The benchmark, and plays the same |
 | 3. Follow the decompilation | Months | Natives compiled from its source, drawing at the GX/J3D API level, matched scenes ported | Each piece checked against the recompilation |
+
+## December 1: 0.13.0 published
+
+0.13.0 (build 15) is out, from `c4167ab`. The Windows zip and the AppImage from Chris's PC (#673) passed the release
+gate on the Mac, and every file downloads without signing in and matches `SHA256SUMS`. README and the guides name
+its downloads (#641). The [release record](status/RELEASE_0.13.0.md#after-publishing) has the checks after
+publishing. The reporters of #621, #657, #620, #619, #336 and #535 were asked to confirm.
+
+| Next, in order | Evidence and scope | Done when |
+| --- | --- | --- |
+| Reports since publishing | Every issue and comment since December 1, PadMint's issues and Discord (RELEASING.md line 11) | Read on December 2 and about December 4, each report recorded |
+| Distance blur starts by keyboard and controller | Scripted arrow presses didn't move the slider on Windows build 15; a person with a keyboard or controller hasn't tried it | Tried by hand on Windows or a Mac: it moves 0.25x a press, or an issue is opened |
+| #657, the stop leaving the pirate ship at Windfall | Very likely #621's trim on a build before #653; asked again on 0.13.0 | The reporter's run on 0.13.0 |
+| Next release: #648, #626, #559, #584 | Each needs one check named on its pull request (a menu on a screen, the Deck run, a phone run, a rebase with hook id 8) | Checked, then merged |
 
 ## November 28: 0.13.0, build 15
 
