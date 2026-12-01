@@ -112,7 +112,7 @@
     {
       "id": "recompcore",
       "url": "https://github.com/chrissotraidis/RecompCore",
-      "sha": "cfe455fc443a1c7a85087788263268963fafa53a",
+      "sha": "4baab7c0ac1a07858a8ab89cf1401f7bf371a206",
       "branch": "bluewake-next",
       "upstream_pull_request": "https://github.com/chrissotraidis/RecompCore/pull/72 (Smooth Motion's copies paired by centre through a grid, draft; its head, on bluewake-next after #70); before it: https://github.com/chrissotraidis/RecompCore/pull/70 (0.13.0's second batch, on bluewake-next after #66: #68 with #67, then #69; its head); before it: https://github.com/chrissotraidis/RecompCore/pull/66 (merged into bluewake-next as 7d3c18b1): #65, #62, #63, #58, #59, #51, #64 and #54, and a fix for #65 with #51",
       "license": "GPL-3.0",
