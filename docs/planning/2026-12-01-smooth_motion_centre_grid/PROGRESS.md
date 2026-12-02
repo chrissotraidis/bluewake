@@ -48,7 +48,7 @@
   map and matrices in an in-between frame), and here the pin, the menu switch (Config, "Smooth Motion reuses the
   sun shadow map") and its place in `settings_table_test.cpp` (passes locally). The changed files compile (syntax
   check with the build's flags). Not built or measured yet; the plan is in the
-  [technical plan](TECH_PLAN.md#how-it-will-be-measured).
+  [technical plan](TECH_PLAN.md#step-2s-results).
 - 2026-12-01: step 2 built and measured. The first build's switch did nothing: `RealFrameShare` was keyed by the
   packet's `gameFrame`, which is set when recording ends, after the real frame's first passes can be encoded
   (the in-between frame's map passes were still in the GPU profile); keyed by `frameId` in RecompCore#72
