@@ -49,3 +49,16 @@
   sun shadow map") and its place in `settings_table_test.cpp` (passes locally). The changed files compile (syntax
   check with the build's flags). Not built or measured yet; the plan is in the
   [technical plan](TECH_PLAN.md#how-it-will-be-measured).
+- 2026-12-01: step 2 built and measured. The first build's switch did nothing: `RealFrameShare` was keyed by the
+  packet's `gameFrame`, which is set when recording ends, after the real frame's first passes can be encoded
+  (the in-between frame's map passes were still in the GPU profile); keyed by `frameId` in RecompCore#72
+  `7893dfa99`, build `1757738ff629`, with a smoke run before the series that checks those passes are gone.
+  Switch off against on, and the original against both steps, in the five slots; the tables are in the
+  technical plan ([step 2](TECH_PLAN.md#step-2s-results),
+  [both](TECH_PLAN.md#both-steps-against-the-original)). Both steps: 48.4 to 49.7 (slot 1), 45.5 to 46.6
+  (slot 2), 48.3 to 49.5 (slot 3), 53.1 to 53.8 (slot 4) retraces a second, ahead in every round; slot 5 at full
+  speed with 18.8 to 14.5 ms of GPU time a frame. Pictures: still scenes differ as two runs of one setting do
+  (checked with a second switch-off run; the cascades' follow state, turned off for a pair, is not the cause of
+  the real frames' small differences); with Link running on Outset's grass his shadow leads his feet in the
+  in-between frames, so it moves at 30 Hz. A far-cascades-only reuse that would leave characters' shadows as they
+  are is noted for the owner's decision.

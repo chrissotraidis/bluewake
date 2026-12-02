@@ -19,7 +19,8 @@
   - [The reuse](#the-reuse)
   - [What can differ in the picture](#what-can-differ-in-the-picture)
   - [The switch and its test](#the-switch-and-its-test)
-  - [How it will be measured](#how-it-will-be-measured)
+  - [Step 2's results](#step-2s-results)
+- [Both steps against the original](#both-steps-against-the-original)
 - [What would help more](#what-would-help-more)
 
 Code references are RecompCore at BlueWake's pin before this change,
@@ -238,21 +239,96 @@ With the switch off, `RealFrameShare` never lets a frame take another's, and the
 - `frame_interp_test.cpp` gains `RealFrameShare`'s cases: the switch off, a real frame and its in-between frames
   at every pass and step, the next game frame, a real frame without a usable map, another game frame's map held.
 
-### How it will be measured
+### Step 2's results
 
-On the Deck in Game Mode with the owner's settings, the switch off against on from one build:
-1. Speed, CPU and GPU in the five slots, interleaved (six rounds in slot 2, three in the others): retraces a
-   second, GPU time a frame, GPU busy, power.
-2. Pictures: dumped real and in-between frames of the same game frames, off against on. The real frames must be
-   identical; the in-between frames' differences go into sheets (off, on, difference) for a still scene and for
-   one with Link and the camera moving.
-3. With the switch off, the dumped frames against the build before this step: identical.
+On the Deck in Game Mode with the owner's settings, build `1757738ff629`, the switch off against on from the same
+AppImage (the grid on in both). Interleaved launches, medians; retraces a second:
+
+| State | Rounds | Off | On | On ahead in | In-between frame's map passes, off |
+| --- | --- | --- | --- | --- | --- |
+| Slot 2, Hyrule | 6 | 45.4 | 46.6 | 6 of 6 | 3.1 ms |
+| Slot 1, sea | 3 | 49.1 | 49.8 | 3 of 3 | 0.7 ms |
+| Slot 3, sea | 3 | 49.4 | 50.0 | 3 of 3 | 0.7 ms |
+| Slot 4, Dragon Roost Cavern | 3 | 53.3 | 54.5 | 3 of 3 | 0.6 ms |
+| Slot 5, Tower of the Gods | 3 | 59.9 | 59.9 | (full speed) | 1.2 ms |
+
+With the switch on the in-between frame's map passes are gone from the GPU profile in every state. The render
+worker's share of a core drops 2 to 4 points (the casters' draws are no longer encoded); the game thread, the GX
+worker and the helper are unchanged. Where the state runs below full speed the GPU stays saturated at the power
+limit (Hyrule: 99 % busy, 15.2 W, 1,510 MHz, off and on) and the passes saved become more frames. In the Tower of
+the Gods, at full speed either way, the profiler's GPU time a frame drops from 18.4 to 14.5 ms. (That total is not
+comparable off against on in the other states: it sums only the passes whose timestamps resolved, and the real
+frame's resolve more often with the switch on.)
+
+With the switch off, the frames are the build's before this step: 12 of 12 dumped frames in slot 1 byte for byte
+the same as the grid build's.
+
+Pictures, game frames 600 to 605, off against on (pixels that differ, the largest difference of 255, PSNR):
+
+| Scene | In-between frames | Real frames |
+| --- | --- | --- |
+| Sea, still (slot 1) | 0.04–0.06 %, 6–9, 77–81 dB | 0.02–0.03 %, 2–4, 84–88 dB |
+| Hyrule, still (slot 2) | 0.04–0.05 %, 2–39, 71–86 dB | 0.03–0.04 %, 1–5, 85–86 dB |
+| Hyrule, still: two runs with the switch off | 0.04–0.07 %, 3–10, 80–84 dB | 0.04–0.08 %, 2–10, 80–85 dB |
+| Outset, Link running | 0.84–1.04 %, 88–106, 48–53 dB | 0.50–0.66 %, 18–92, 57–66 dB |
+| Outset, Link running: two runs with the switch off | 0.00–0.37 %, 2–66, 61–91 dB | 0.00–0.20 %, 0–18, 71 dB to identical |
+
+- Still scenes: the differences are the size of two runs of one setting (these scenes are not the same to the
+  pixel from run to run), a pixel wide along shadow edges.
+- A moving character: with Link running on the grass, his shadow in the in-between frame lies where the real
+  frame has it, ahead of his feet by half a game frame's run. Shown in order, the shadow moves once a game frame
+  while Link moves twice: a running character's shadow steps at 30 Hz under a body that moves at 60. That is the
+  switch's cost in the picture, and why it is opt-in.
+- The real frames differ more than two runs do when Link runs (57–66 dB against 71 dB and up). Not traced; the
+  characters' shadow pre-pass can take the frame before's where it can't be made, and that frame is an in-between
+  one.
+
+![Outset, Link running, in-between frame 604: switch off, switch on, difference ×16](images/reuse-outset-run-between.jpg)
+
+![The same frame around Link's shadow, twice the size](images/reuse-outset-run-between-zoom.jpg)
+
+![Hyrule, still, in-between frame 602: switch off, switch on, difference ×16](images/reuse-hyrule-still-between.jpg)
+
+![Sea by the Fortress, still, in-between frame 602: switch off, switch on, difference ×16](images/reuse-sea-still-between.jpg)
+
+## Both steps against the original
+
+The same build, the original (`DOL_AURORA_FRAME_INTERP_CENTRE_GRID=0`, the map switch off) against both steps
+(the grid, the map switch on), interleaved, medians:
+
+| | Slot 1 sea: original | both | Slot 2 Hyrule: original | both | Slot 3 sea: original | both | Slot 4 Cavern: original | both | Slot 5 Tower: original | both |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Rounds | 6 | 6 | 6 | 6 | 3 | 3 | 3 | 3 | 3 | 3 |
+| Retraces a second | 48.4 | 49.7 | 45.5 | 46.6 | 48.3 | 49.5 | 53.1 | 53.8 | 59.9 | 59.9 |
+| Draws a frame | 2,998 | 2,996 | 491 | 491 | 2,970 | 2,977 | 1,546 | 1,544 | 295 | 295 |
+| Game thread busy | 98 % | 98 % | 66 % | 66 % | 98 % | 98 % | 92 % | 92 % | 59 % | 59 % |
+| GX worker, share of a core | 79 % | 72 % | 81 % | 82 % | 78 % | 70 % | 59 % | 61 % | 24 % | 25 % |
+| Smooth Motion's helper | 39 % | 26 % | 6 % | 6 % | 40 % | 26 % | 13 % | 13 % | 3 % | 3 % |
+| Render worker | 40 % | 39 % | 56 % | 52 % | 39 % | 39 % | 47 % | 45 % | 37 % | 37 % |
+| In-between frame's map passes (GPU) | 0.7 ms | 0 | 3.1 ms | 0 | 0.7 ms | 0 | 0.6 ms | 0 | 1.1 ms | 0 |
+
+Both steps were ahead of the original in every round of slots 1 to 4 (6, 6, 3 and 3 rounds). Slot 5 holds full
+speed either way; its profiled GPU time a frame goes from 18.8 to 14.5 ms.
+
+The whole machine, two sampled runs of each:
+
+| | Slot 1 sea: original | both | Slot 2 Hyrule: original | both |
+| --- | --- | --- | --- | --- |
+| CPU use, all cores | 39 % | 36 % | 36 % | 35 % |
+| GPU busy | 93 % | 96 % | 99 % | 98 % |
+| GPU clock | 1,083 MHz | 1,156 MHz | 1,508 MHz | 1,511 MHz |
+| Power drawn | 15.6 W | 15.4 W | 15.1 W | 15.0 W |
 
 ## What would help more
 
 Less power drawn by Smooth Motion as a whole, in the order the measurements suggest:
 - The GPU's second frame (GPU 95 % busy, 17 ms a frame). Step 2 above takes its sun shadow map passes; the
   shadows' own pass over the screen and the scene's draws remain.
+- A reuse of the far cascades only: from the third cascade on only the stage's own geometry casts
+  (`encode_sun_map()`'s `bgOnly`), so an in-between frame could keep the real frame's far cascades and draw the
+  near ones itself. A character's shadow would then move with it as now, and Hyrule's largest map pass (its
+  fourth cascade, 2.0 of the 3.1 ms) would still be saved; the sea states' map passes are near cascades and would
+  not be. Not written; the owner's decision.
 - The GX worker (70 to 79 % of a core) and the render worker (40 %), which Smooth Motion loads with the capture
   and the second frame.
 - Automatic render scale ([#659](https://github.com/chrissotraidis/bluewake/pull/659)).

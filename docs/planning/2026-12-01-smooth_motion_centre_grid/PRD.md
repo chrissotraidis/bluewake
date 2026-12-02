@@ -34,8 +34,9 @@ that load, not most of it.
 - Second step, opt-in: a switch in the menu (Config, "Smooth Motion reuses the sun shadow map", off by default).
   With it, the in-between frames use the sun shadow map of the game's own frame instead of drawing it again. The
   scenery's shadows are the same. The shadow of something that moves (Link, an enemy, a swaying tree) can sit half
-  a game frame ahead of it in the in-between frames. It saves the GPU the map's passes in every in-between frame,
-  most where several cascades are drawn (Hyrule).
+  a game frame ahead of it in the in-between frames: measured with Link running, his shadow moves once a game
+  frame while he moves twice. It saves the GPU the map's passes in every in-between frame, most where several
+  cascades are drawn (Hyrule: 3.1 ms a frame, 2.7 % more speed).
 
 ## Not in scope
 
@@ -55,11 +56,17 @@ that load, not most of it.
   the third.
 - The shadow map switch: less GPU time a frame and more retraces a second in the owner's GPU-bound states (Hyrule
   first), ahead of the switch off in every launch of an interleaved series; with it off, the same pictures as
-  before; with it on, the in-between frames' differences shown as picture sheets for the owner to judge. **Not
-  measured yet.**
+  before; with it on, the in-between frames' differences shown as picture sheets for the owner to judge.
+  **Met for speed** (Hyrule 45.4 to 46.6 retraces a second, ahead in 6 rounds of 6; the sea states and Dragon
+  Roost Cavern 1 to 2 % up, ahead in every round) and **for the switch off** (12 dumped frames identical to the
+  build before). **The pictures are for the owner to judge:** still scenes differ as two runs of one setting do;
+  a running character's shadow moves at 30 Hz under a body moving at 60.
 
 ## Where it stands (2026-12-01)
 
 - The grid: written, tested and measured on the Deck. See the [technical plan](TECH_PLAN.md#results) for the
   numbers and [progress](PROGRESS.md) for the log.
-- The shadow map switch: written, with its unit test; not built or measured yet.
+- The shadow map switch: written, tested and measured on the Deck
+  ([results](TECH_PLAN.md#step-2s-results)). Both steps together against the original: 1.3 to 2.6 % more
+  retraces a second in the four states below full speed, ahead in every round
+  ([table](TECH_PLAN.md#both-steps-against-the-original)).
