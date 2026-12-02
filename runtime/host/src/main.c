@@ -29,6 +29,7 @@
 #include "card_runtime.h"
 #include "host_stop.h"
 #include "gx_flush_metrics.h"
+#include "input_latency.h"
 #include "gather_pipe_bridge.h"
 #include "guest_checkpoint.h"
 #include "edge_intercepts.h"
@@ -89,6 +90,7 @@
 #if defined(_WIN32)
 #include <SDL3/SDL_video.h>
 #endif
+#include <SDL3/SDL_events.h>
 
 #ifndef BLUEWAKE_ENABLE_DEVELOPER_TRACING
 #define BLUEWAKE_ENABLE_DEVELOPER_TRACING 0
@@ -4988,6 +4990,70 @@ static void host_si_complete_pad_transfer(u32 control) {
    to the game seeing it. */
 static bool g_input_log_enabled;
 
+/* Input delay (docs/planning/2026-12-01-input_latency, #493). SDL's controller
+   state is refreshed only when its events are pumped: at a present, and on
+   Vulkan at each retrace before the pacing sleep. BLUEWAKE_INPUT_REFRESH=1
+   (opt-in; Config, "Read input just before the game does") pumps SDL's events
+   right before the latch, so the game reads the
+   controllers and the keyboard as they are now, and applies mouse buttons, the
+   wheel and gyro reports there (mouse_camera.c, early_events.h); the events
+   stay queued for Aurora's poll_events and the menus.
+   BLUEWAKE_INPUT_LATENCY=1 logs the state's age at each latch and the time from
+   a press's latch to the next presents, with a summary every 10 seconds. */
+static bool g_input_refresh_enabled;
+static bool g_input_latency_enabled;
+static bool g_input_latency_service_pumps; // Vulkan: service_present pumps SDL's events
+static InputLatency g_input_latency;
+static u64 g_input_latency_window_ns;
+
+static u64 host_now_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (u64)ts.tv_sec * 1000000000ull + (u64)ts.tv_nsec;
+}
+
+static void host_input_latency_summary(u64 now_ns) {
+    if (g_input_latency_window_ns == 0u) {
+        g_input_latency_window_ns = now_ns;
+        return;
+    }
+    if (now_ns - g_input_latency_window_ns < 10000000000ull)
+        return;
+    InputLatency* il = &g_input_latency;
+    const u32 ages = il->n_ages, presses = il->n_first;
+    const u32 age_med = il_percentile(il->ages_us, ages, 50u);
+    const u32 age_p95 = il_percentile(il->ages_us, ages, 95u);
+    const u32 age_max = il_percentile(il->ages_us, ages, 100u);
+    const u32 first_med = il_percentile(il->first_us, presses, 50u);
+    const u32 first_p95 = il_percentile(il->first_us, presses, 95u);
+    unsigned early_applied = 0u, early_skipped = 0u;
+    bluewake_mouse_camera_early_counts(&early_applied, &early_skipped);
+    fprintf(stderr,
+            "[input-latency] summary retrace=%llu latches=%u age_us median=%u p95=%u max=%u "
+            "presses=%u latch_to_first_present_us median=%u p95=%u untimed=%u "
+            "early_events applied=%u skipped_at_present=%u\n",
+            (unsigned long long)g_host_retrace_count, ages, age_med, age_p95, age_max, presses,
+            first_med, first_p95, il->dropped, early_applied, early_skipped);
+    il_window_reset(il);
+    g_input_latency_window_ns = now_ns;
+}
+
+/* desktop_menu.cpp's overlay calls this at every game-frame present (inside the
+   frame, just before it is submitted; Aurora pumps SDL's events right after). */
+void bluewake_input_latency_present(void) {
+    if (!g_input_latency_enabled)
+        return;
+    const u64 now = host_now_ns();
+    IlPress done[IL_PENDING];
+    const u32 n = il_note_present(&g_input_latency, now, done, IL_PENDING);
+    for (u32 i = 0; i < n; ++i)
+        fprintf(stderr,
+                "[input-latency] press buttons=0x%04X latch_to_present_us=%u,%u,%u\n",
+                (unsigned)done[i].buttons, done[i].to_present_us[0], done[i].to_present_us[1],
+                done[i].to_present_us[2]);
+    il_note_refresh(&g_input_latency, now);
+}
+
 static int host_stick_direction(int x, int y) {
     if (x * x + y * y < 30 * 30) return 0;
     static const int sectors[3][3] = {{6, 7, 8}, {5, 0, 1}, {4, 3, 2}};
@@ -5036,6 +5102,12 @@ static void host_si_latch_pad_poll(void) {
 
     DolPadState live_pad[4] = {{0}};
     if (g_live_pad_enabled) {
+        if (g_input_refresh_enabled) {
+            SDL_PumpEvents(); // gamepads and the keyboard state, and the queue
+            bluewake_mouse_camera_take_early_events();
+            if (g_input_latency_enabled)
+                il_note_refresh(&g_input_latency, host_now_ns());
+        }
         (void)dol_platform_pad_read(live_pad);
         bluewake_mouse_camera_pad(&live_pad[0]);
     } else if (bluewake_mouse_camera_scripted()) {
@@ -5059,6 +5131,11 @@ static void host_si_latch_pad_poll(void) {
         host_pad_trace(channel, pad, buttons);
         if (g_input_log_enabled && channel == 0u)
             host_input_log_read(pad, buttons);
+        if (g_input_latency_enabled && channel == 0u) {
+            const u64 now = host_now_ns();
+            (void)il_note_latch(&g_input_latency, now, buttons);
+            host_input_latency_summary(now);
+        }
         if (g_pad_trace && channel == 0u && buttons != 0u &&
             g_pad_active_reports < 16u) {
             fprintf(stderr,
@@ -5779,6 +5856,8 @@ static void host_sync_vi_cycles(CPUState* cpu) {
         host_trace_bgm_stream(cpu, 0u);
 #endif
         aurora_backend_service_present();
+        if (g_input_latency_service_pumps)
+            il_note_refresh(&g_input_latency, host_now_ns());
         if (__builtin_expect(!g_boot_writes_captured, 0))
             host_boot_writes_capture(cpu);
         host_mods_reapply(cpu);
@@ -8998,6 +9077,25 @@ int main(int argc, char** argv) {
                         strcmp(getenv("BLUEWAKE_ASYNC_DRAW_DONE"), "0") != 0;
     g_input_log_enabled = getenv("BLUEWAKE_INPUT_LOG") != NULL &&
                           strcmp(getenv("BLUEWAKE_INPUT_LOG"), "0") != 0;
+    {
+        const char* refresh = getenv("BLUEWAKE_INPUT_REFRESH");
+        g_input_refresh_enabled = refresh != NULL && strcmp(refresh, "0") != 0;
+        const char* latency = getenv("BLUEWAKE_INPUT_LATENCY");
+        g_input_latency_enabled = latency != NULL && strcmp(latency, "0") != 0;
+        il_init(&g_input_latency);
+        const char* api = dol_aurora_backend_name();
+        // window.cpp's follow_window_size pumps only on Vulkan.
+        g_input_latency_service_pumps =
+            g_input_latency_enabled && api != NULL && strcmp(api, "Vulkan") == 0;
+        const char* interp = getenv("DOL_AURORA_FRAME_INTERP");
+        if (g_input_latency_enabled)
+            fprintf(stderr,
+                    "[input-latency] on: backend=%s input_refresh=%s refresh_at_retrace=%s "
+                    "smooth_motion_at_start=%s (present mode: the [aurora] line above)\n",
+                    api != NULL ? api : "none", g_input_refresh_enabled ? "on" : "off",
+                    g_input_latency_service_pumps ? "yes" : "no",
+                    interp != NULL && strcmp(interp, "0") != 0 ? "on" : "off");
+    }
     pc_sample_start(&cpu);
     g_gx_flush_census = getenv("BLUEWAKE_GX_FLUSH_CENSUS") != NULL;
     g_gx_flush_min_retrace = bw_gx_flush_start(getenv("BLUEWAKE_GX_FLUSH_FROM"));
