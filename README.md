@@ -38,6 +38,7 @@ research. Chris maintains BlueWake with many contributors. See
 > or saves.
 
 <a id="getting-started"></a>
+<a id="install"></a>
 ## Get BlueWake
 
 | You play on | What to do |
