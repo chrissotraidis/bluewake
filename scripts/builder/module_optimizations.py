@@ -43,7 +43,9 @@ def steps(lean=False, lean_memory=False, lean_deadlines=False, behaviour_timing=
     after the direct calls, where the Windows builder runs it (--lean-memory), then
     lean_deadlines.py right after it (--lean-deadlines), and behaviour_timing.py last
     (--behaviour-timing, a prototype). fp_checks.py (--fp-checks, #553) runs right
-    after the direct calls and before lean_memory.py, where the Linux builder runs it."""
+    after the direct calls and before lean_memory.py, where the Linux builder runs it.
+    return_ranges.py follows the direct calls and the lean steps, as on Windows and Linux,
+    where it runs whenever direct calls are on (always, here)."""
     out = []
     for step in STEPS:
         out.append(step + ("--lean",) if lean and step[0] == "scripts/windows/fast_blocks.py" else step)
@@ -53,6 +55,8 @@ def steps(lean=False, lean_memory=False, lean_deadlines=False, behaviour_timing=
             out.append(("scripts/windows/lean_memory.py",))
             if lean_deadlines:
                 out.append(("scripts/windows/lean_deadlines.py",))
+        if step[0] == "scripts/windows/direct_calls.py":
+            out.append(("scripts/windows/return_ranges.py",))
     if behaviour_timing:
         out.append(("scripts/windows/behaviour_timing.py", "--loop-checks"))
     return tuple(out)
