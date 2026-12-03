@@ -9,6 +9,7 @@
 // ImGui first: button_remap.h and input_remap.h draw their rows only with it.
 #include <imgui.h>
 #include <imgui_internal.h> // FindWindowByName: the menu's position before Begin draws it
+#include <iterator>
 #include "button_remap.h"
 #include "controller_face_swap.h"
 #include "desktop_theme.h"
@@ -95,8 +96,8 @@ bool g_test_done = false;
 // for is its own (a GameCube mode is not always 480 lines), and the width
 // comes from the widescreen mod when there is one and from the window when
 // there is not, so any width by height here would be a guess.
-const char* const kScaleShown[] = {"Window", "1x", "2x", "3x", "4x"};
-const char* const kScaleStored[] = {"0", "1", "2", "3", "4"};
+const char* const kScaleShown[] = {"Window", "1x", "2x", "3x", "4x", "5x", "6x", "8x"};
+const char* const kScaleStored[] = {"0", "1", "2", "3", "4", "5", "6", "8"};
 const char* const kAnisoShown[] = {"Off (the game's)", "2x", "4x", "8x", "16x"};
 const char* const kAnisoStored[] = {"1", "2", "4", "8", "16"};
 // Edge smoothing (aurora_set_edge_smoothing's modes): FXAA in one pass over the
@@ -789,7 +790,7 @@ bool choices(const char* key, const char* const** shown, const char* const** sto
     if (std::strcmp(key, "DOL_AURORA_RENDER_SCALE") == 0) {
         *shown = bw_desktop::kScaleShown;
         *stored = bw_desktop::kScaleStored;
-        *count = 5;
+        *count = static_cast<int>(std::size(bw_desktop::kScaleStored));
         return true;
     }
     if (std::strcmp(key, "BLUEWAKE_PERF_OVERLAY") == 0) {
