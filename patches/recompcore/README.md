@@ -350,3 +350,7 @@ Patch 0221 (irregularthanis, RecompCore #69): `DOL_AURORA_EDGE_SMOOTHING` smooth
 the HUD is drawn, with FXAA (one pass) or SMAA (three passes) at three levels each. It also carries a probe,
 `DOL_AURORA_MSAA=4`, which draws with four samples and turns the depth-reading effects off.
 
+Patch 0222 (RecompCore #73, `codex/drop-held-presents-at-shutdown`, `a91a816a`, merged into `bluewake-next` after #70 as `382e42e0`) drops the
+deferred presents still waiting when Aurora shuts down, on the render worker after everything queued, before RmlUi
+and ImGui shut down. The worker's idle hook kept presenting held frames after the shutdown's synchronize, and one
+could draw the FPS counter after ImGui was gone (#656, a SIGSEGV in `ImGui_ImplWGPU_RenderDrawData`).
