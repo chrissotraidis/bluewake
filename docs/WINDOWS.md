@@ -149,7 +149,7 @@ Run `build\windows\BlueWake\BlueWake.exe`.
 | Jump / Sprint | Space / Shift; turn on Jump & Sprint in settings (Gameplay) |
 | Speed up | Hold Tab; turn on Speed up in settings (Gameplay), with its own factor |
 | HD look | F2 |
-| Save state / load the latest | F5 / F8; five more slots under the menu's **Save state slots...** |
+| Save state / load the latest | F5 / F8, or hold Back on a controller and press X / Y; five more slots under the menu's **Save state slots...** |
 | Stage select | F7, once it's on in settings |
 | Frame rate | F9 |
 | Smooth Motion | F10 |

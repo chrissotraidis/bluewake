@@ -496,9 +496,7 @@ extern "C" int bw_settings_relaunch(void) {
 
 extern "C" bool bluewake_settings_menu_event(const void* sdl_event) {
     const SDL_Event* event = static_cast<const SDL_Event*>(sdl_event);
-    if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && event->gbutton.button == SDL_GAMEPAD_BUTTON_BACK) {
-        bw_desktop::menu_open() ? bw_desktop::close_menu() : bw_desktop::open_menu();
+    if (bw_desktop::back_button_event(event))
         return true;
-    }
     return bw_desktop::menu_open();
 }
