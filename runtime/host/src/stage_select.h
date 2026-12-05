@@ -303,23 +303,6 @@ static inline const BluewakeStageSelectName* bluewake_stage_select_find(const ch
     return NULL;
 }
 
-// BLUEWAKE_STAGE_SELECT_KEY_TEST=retrace[,retrace...] (testing only): F7 is
-// pressed at those retraces, and the log says what came of it.
-static unsigned long long bluewake_stage_select_key_test_at[8];
-static unsigned bluewake_stage_select_key_test_count;
-
-static inline void bluewake_stage_select_key_test_attach(void) {
-    const char* at = getenv("BLUEWAKE_STAGE_SELECT_KEY_TEST");
-    for (char* end = NULL; at != NULL && *at != '\0' && bluewake_stage_select_key_test_count < 8u; at = end) {
-        const unsigned long long retrace = strtoull(at, &end, 10);
-        if (end == at)
-            break;
-        bluewake_stage_select_key_test_at[bluewake_stage_select_key_test_count++] = retrace;
-        if (*end == ',')
-            ++end;
-    }
-}
-
 static inline void bluewake_stage_select_attach(void) {
     // On from the launch environment, or from the settings toggle (Mac and Linux save it under its
     // own key, so a saved setting never overrides BLUEWAKE_STAGE_SELECT=1 on the command line).
@@ -401,7 +384,6 @@ static inline void bluewake_stage_select_attach(void) {
     }
     if (bluewake_stage_select_armed && !bluewake_warp_set)
         fprintf(stderr, "[stage-select] hold R while starting a file to open the developers' stage select\n");
-    bluewake_stage_select_key_test_attach();
     bluewake_stage_select_live = bluewake_stage_select_armed || warp_asked || bluewake_warp_file_pending;
 }
 
@@ -518,22 +500,6 @@ int bluewake_stage_select_state(void) {
 bool bluewake_stage_select_saving_off(void) { return bluewake_card_runtime_writes_refused(); }
 
 bool bluewake_stage_select_saving_kept(void) { return bluewake_card_runtime_saving_kept(); }
-
-static inline void bluewake_stage_select_key_test(unsigned long long retrace) {
-    for (unsigned k = 0; k < bluewake_stage_select_key_test_count; ++k) {
-        if (bluewake_stage_select_key_test_at[k] != retrace)
-            continue;
-        char before[128] = {0}, after[128] = {0};
-        const unsigned seq = bluewake_status_read(before, sizeof before);
-        bluewake_stage_select_hotkey();
-        const bool said = bluewake_status_read(after, sizeof after) != seq;
-        static const char* const kStates[] = {"off", "no file", "in play", "in the menu, way back kept", "in the menu, pick only"};
-        const int state = bluewake_stage_select_state();
-        fprintf(stderr, "[stage-select] test: F7 at retrace %llu: %s%s%s\n", retrace,
-                state >= 0 && state < 5 ? kStates[state] : "?", said ? ", the status line says: " : "",
-                said ? after : "");
-    }
-}
 
 static inline bool bluewake_stage_select_key_pending(void) {
     return atomic_load_explicit(&bluewake_stage_select_key_presses, memory_order_relaxed) != 0u;

@@ -104,6 +104,11 @@ void bluewake_fast_load_attach(CPUState* cpu) {
     bluewake_fast_load_reload();
     const char* trace = getenv("BLUEWAKE_LOAD_TRACE");
     g_trace = trace != NULL && trace[0] == '1';
+    if (g_trace) {
+        const char* raw_warp = getenv("BLUEWAKE_TEST_WARP");
+        fprintf(stderr, "[load] test-warp-env=%s\n",
+                raw_warp != NULL ? raw_warp : "<unset>");
+    }
     g_warp_count = g_warp_next = 0;
     for (const char* at = getenv("BLUEWAKE_TEST_WARP"); at != NULL && *at != '\0' && g_warp_count < 32u;) {
         TestWarp* w = &g_warps[g_warp_count];
@@ -137,6 +142,45 @@ static void warp(CPUState* cpu, const TestWarp* w) {
             w->room, w->point, w->layer);
 }
 
+bool bluewake_fast_load_request_scene(CPUState* cpu,
+                                     const unsigned char stage_name[8],
+                                     signed char room) {
+    if (cpu == NULL || stage_name == NULL)
+        return false;
+    char target[9] = {0};
+    memcpy(target, stage_name, 8u);
+    if (target[0] == '\0')
+        return false;
+
+    const u32 overlap = mem_read32(cpu, kOverlap);
+    // Wind Waker keeps the last overlap request allocated after its handler
+    // reaches the terminal phase. Only phase 1 means a scene transition is
+    // currently running; rejecting every non-null pointer strands a dedicated
+    // simulator after its first scene load.
+    const bool transition_active = guest_pointer(overlap) &&
+        mem_read16(cpu, overlap + 0x04u) == 1u;
+    if (transition_active || mem_read8(cpu, kNextStage + 0xCu) != 0u)
+        return false;
+
+    TestWarp request = {0};
+    request.retrace = g_retrace;
+    memcpy(request.stage, target, sizeof(request.stage));
+    request.room = room;
+    request.point = 0;
+    request.layer = -1;
+    for (u32 i = 0u; i < 8u; ++i)
+        mem_write8(cpu, kNextStage + i, (u8)request.stage[i]);
+    mem_write16(cpu, kNextStage + 0x8u, (u16)request.point);
+    mem_write8(cpu, kNextStage + 0xAu, (u8)request.room);
+    mem_write8(cpu, kNextStage + 0xBu, (u8)request.layer);
+    mem_write8(cpu, kNextStage + 0xDu, 0u);
+    mem_write8(cpu, kNextStage + 0xCu, 1u);
+    fprintf(stderr,
+            "[coop-simulator] scene follow requested at retrace=%llu to %.8s room %d\n",
+            g_retrace, request.stage, request.room);
+    return true;
+}
+
 // Shortens a plain fade the game has just started (the fader at its 26 frames).
 static void shorten_fade(CPUState* cpu, u32 request) {
     const u32 task = mem_read32(cpu, request + kRequestTask);
@@ -168,8 +212,10 @@ bool bluewake_fast_load_fast_forward(void) { return g_ff; }
 
 void bluewake_fast_load_set_retrace(unsigned long long retrace) {
     g_retrace = retrace;
-    while (g_warp_next < g_warp_count && g_warps[g_warp_next].retrace <= retrace)
-        g_warp_next++;
+    // Do not discard a scheduled test warp when the host retrace counter is
+    // restored after the fast-load hook attaches. The initial counter can be
+    // ahead of the fixture's requested retrace; the retrace loop will execute
+    // that overdue warp on its next tick instead of silently skipping it.
 }
 
 void bluewake_fast_load_retrace(unsigned long long cpu_us) {
@@ -178,7 +224,7 @@ void bluewake_fast_load_retrace(unsigned long long cpu_us) {
     if (cpu == NULL)
         return;
     while (g_warp_next < g_warp_count && g_retrace >= g_warps[g_warp_next].retrace) {
-        if (g_retrace == g_warps[g_warp_next].retrace)
+        if (g_retrace >= g_warps[g_warp_next].retrace)
             warp(cpu, &g_warps[g_warp_next]);
         g_warp_next++;
     }

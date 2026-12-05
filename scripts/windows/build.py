@@ -645,8 +645,12 @@ int main(void) {
             # Debug information in a PDB beside the build's BlueWake.exe (the
             # package copies only the exe and DLLs), so a crash address names its
             # function; /OPT:REF,ICF keep the code what it is without /DEBUG.
-            f"-DCMAKE_C_FLAGS=-march={self.args.march} -g -gcodeview {profile}",
-            f"-DCMAKE_CXX_FLAGS=-march={self.args.march} -g -gcodeview {profile}",
+            # CMAKE_BUILD_TYPE=Release does not guarantee optimization when
+            # callers replace the base C/C++ flags (as this builder does for
+            # PGO and the CPU target). Keep the host and GX worker optimized
+            # even when CMake's cached *_FLAGS_RELEASE values are empty.
+            f"-DCMAKE_C_FLAGS=-O3 -DNDEBUG -march={self.args.march} -g -gcodeview {profile}",
+            f"-DCMAKE_CXX_FLAGS=-O3 -DNDEBUG -march={self.args.march} -g -gcodeview {profile}",
             "-DBUILD_TESTING=OFF", f"-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -Wl,/DEBUG -Wl,/OPT:REF -Wl,/OPT:ICF {link}",
             f"-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld {link}",
             f"-DBLUEWAKE_WINDOWS_EXTRACTOR_ONLY={'ON' if extractor_only else 'OFF'}",
@@ -1416,11 +1420,15 @@ int main(void) {
 
     # --- 9 app ---------------------------------------------------------------
     def build_app(self):
-        self.run("app-build", ["cmake", "--build", self.app_build, "--target", "BlueWake", "-j", self.args.jobs],
+        self.run("app-build", ["cmake", "--build", self.app_build, "--target", "BlueWake", "BlueWakeServer",
+                                "-j", self.args.jobs],
                  ninja=True)
         exe = self.app_build / "BlueWake.exe"
         if not exe.exists():
             die("BlueWake.exe was not produced")
+        server = self.app_build / "BlueWakeServer.exe"
+        if not server.exists():
+            die("BlueWakeServer.exe was not produced")
         return exe
 
     # --- 10 package ----------------------------------------------------------
@@ -1438,9 +1446,13 @@ int main(void) {
         (app / "game").mkdir(parents=True, exist_ok=True)
         (app / "dsp").mkdir(exist_ok=True)
         copied = []
+        debug_only_dlls = {"libpng16d.dll", "zlibd1.dll"}
         for f in sorted(self.app_build.iterdir()):
-            if f.suffix.lower() in (".exe", ".dll") and f.name != "bluewake_disc_extract.exe" or \
-                    f.name == "initial_pipeline_cache.db":
+            is_runtime_file = f.name in (
+                "BlueWake.exe", "BlueWakeServer.exe", "initial_pipeline_cache.db"
+            ) or f.suffix.lower() == ".dll"
+            if (f.is_file() and is_runtime_file and
+                    f.name.lower() not in debug_only_dlls):
                 shutil.copy2(f, app / f.name)
                 copied.append(f.name)
         nodtool = ROOT / "build/tools/nodtool/bin/nodtool.exe"
@@ -1477,6 +1489,13 @@ int main(void) {
         # The stage select's English names; the app finds them beside itself (win_settings.cpp).
         shutil.rmtree(app / "stage_select", ignore_errors=True)
         shutil.copytree(ROOT / "config/stage_select", app / "stage_select")
+        # Player launchers are added to some local co-op packages after the
+        # base game build. Keep their join-time validator in every generated
+        # package so PLAYER_JOIN.bat cannot silently invoke a missing script.
+        coop_launcher_support = ROOT / "scripts/windows/coop"
+        token_validator = coop_launcher_support / "VALIDATE_COOP_TOKEN.ps1"
+        if token_validator.is_file():
+            shutil.copy2(token_validator, app / token_validator.name)
         self.place(self.iso, app / "game/GZLE01.iso")
         dirty = bool(self.git("status", "--porcelain"))
         provenance = {

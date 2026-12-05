@@ -12,6 +12,9 @@
 // at the target. BLUEWAKE_FPS_WATCH=0 turns it off.
 
 void bluewake_fps_watch_attach(CPUState* cpu);
+typedef unsigned (*BlueWakeFpsCoopOffloadMaskProvider)(void);
+void bluewake_fps_watch_set_coop_offload_mask_provider(
+    BlueWakeFpsCoopOffloadMaskProvider provider);
 // Once per retrace.
 void bluewake_fps_watch_retrace(void);
 

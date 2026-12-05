@@ -10,7 +10,14 @@
 // Callback readiness, interrupt delivery, cycle budget, and exceptions remain
 // separate predicates.
 bool bluewake_edge_address_requires_host(u32 address, u32 module1_raw_base);
+// Fast path for the chassis, which has already checked the generated edge
+// table on the canonical address. The dynamic module-1 alias is still checked
+// by this function. Other callers should use bluewake_edge_address_requires_host.
+bool bluewake_edge_address_requires_host_prefiltered(
+    u32 address, u32 module1_raw_base);
 bool bluewake_edge_observation_requires_host(u32 canonical_address);
+bool bluewake_edge_observation_requires_host_prefiltered(
+    u32 canonical_address);
 
 // How many times the guest has entered the pause menu's own execute
 // (d_menu_window.cpp's dMs_Execute) and the collect screen create beneath it.
@@ -39,12 +46,17 @@ bluewake_edge_requires_host(u32 address, u32 canonical_address,
     // Every address-space key in this file has the 0x40000000 mirror bit clear,
     // so canonical_address == address for all of them and one lookup on the
     // canonical form cannot miss a key the switches would match.
-    if (module1_raw_base == 0u || address != module1_raw_base + 0xD4u) {
-        if (!bluewake_edge_maybe_intercept(canonical_address))
-            return false;
-    }
-    if (bluewake_edge_address_requires_host(address, module1_raw_base) ||
-        bluewake_edge_observation_requires_host(canonical_address))
+    const bool module1_alias =
+        module1_raw_base != 0u && address == module1_raw_base + 0xD4u;
+    const bool table_candidate =
+        bluewake_edge_maybe_intercept(canonical_address);
+    if (!module1_alias && !table_candidate)
+        return false;
+    if (bluewake_edge_address_requires_host_prefiltered(
+            address, module1_raw_base) ||
+        ((table_candidate || module1_alias) &&
+         bluewake_edge_observation_requires_host_prefiltered(
+             canonical_address)))
         return true;
 
     switch (canonical_address) {

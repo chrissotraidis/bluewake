@@ -35,6 +35,18 @@ class TrainingTest(unittest.TestCase):
         self.b.iso = self.root / "owned-disc.iso"
         self.b.logs.mkdir()
 
+    def test_windows_host_release_flags_keep_optimization_enabled(self):
+        calls = []
+        self.b.run = lambda name, argv, **kwargs: calls.append(
+            (name, [str(arg) for arg in argv]))
+        self.b.app_profile_readable = lambda: True
+        self.b.configure_app()
+        config = calls[0][1]
+        c_flags = next(arg for arg in config if arg.startswith("-DCMAKE_C_FLAGS="))
+        cxx_flags = next(arg for arg in config if arg.startswith("-DCMAKE_CXX_FLAGS="))
+        self.assertIn("-O3 -DNDEBUG", c_flags)
+        self.assertIn("-O3 -DNDEBUG", cxx_flags)
+
     def test_compile_modes_keep_link_instrumentation_and_quote_profile_path(self):
         calls = []
         def run(name, argv, **kwargs):

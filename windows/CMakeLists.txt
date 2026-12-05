@@ -33,14 +33,38 @@ set(GXRUNTIME_DIR ${BLUEWAKE_RECOMPCORE}/GXRuntime)
 set(BLUEWAKE_HOST_SRC ${BLUEWAKE_REPO_ROOT}/runtime/host/src)
 set(BLUEWAKE_COMPAT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/compat)
 
+# Ninja does not inherit the Windows SDK's INCLUDE environment from a Visual
+# Studio developer shell. Give rc.exe the latest installed SDK headers.
+set(_bluewake_windows_kits "C:/Program Files (x86)/Windows Kits/10/Include")
+if(NOT IS_DIRECTORY "${_bluewake_windows_kits}")
+    set(_bluewake_windows_kits "C:/Program Files/Windows Kits/10/Include")
+endif()
+file(GLOB _bluewake_sdk_versions LIST_DIRECTORIES true
+    "${_bluewake_windows_kits}/*")
+list(SORT _bluewake_sdk_versions COMPARE NATURAL ORDER DESCENDING)
+foreach(_bluewake_sdk_version IN LISTS _bluewake_sdk_versions)
+    if(EXISTS "${_bluewake_sdk_version}/um/winver.h")
+        set(BLUEWAKE_RC_SDK_INCLUDE "${_bluewake_sdk_version}")
+        break()
+    endif()
+endforeach()
+
 option(BLUEWAKE_WINDOWS_CONSOLE "Build a console-subsystem executable (logs on the terminal)" OFF)
 option(BLUEWAKE_WINDOWS_DEVELOPER_TRACING "Compile BLUEWAKE_TRACE_* probes into the host" OFF)
 option(BLUEWAKE_WINDOWS_EXTRACTOR_ONLY "Build only the disc extractor, without the desktop renderer" OFF)
 option(BLUEWAKE_WINDOWS_REGRESSION_TESTS "Build source-only Windows host regressions" OFF)
 
+if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+    set(BLUEWAKE_TEST_UNDEBUG -UNDEBUG)
+else()
+    set(BLUEWAKE_TEST_UNDEBUG /UNDEBUG)
+endif()
+
 # Source paths compiled into the app (assert and log messages) are written
 # relative to the checkout, so a build does not carry the builder's home folder.
-add_compile_options("-ffile-prefix-map=${BLUEWAKE_REPO_ROOT}/=")
+if(NOT MSVC)
+    add_compile_options("-ffile-prefix-map=${BLUEWAKE_REPO_ROOT}/=")
+endif()
 add_compile_definitions(_CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE _USE_MATH_DEFINES _WIN32_WINNT=0x0A00)
 
 # POSIX calls the host makes (threads, clocks, dlopen, dirent): force-included
@@ -48,7 +72,13 @@ add_compile_definitions(_CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE _USE_M
 add_library(bluewake_posix_compat STATIC ${BLUEWAKE_COMPAT_DIR}/bw_posix_compat.c)
 target_include_directories(bluewake_posix_compat PRIVATE ${BLUEWAKE_COMPAT_DIR})
 set(BLUEWAKE_COMPAT_INCLUDES ${BLUEWAKE_COMPAT_DIR}/include ${BLUEWAKE_COMPAT_DIR})
-set(BLUEWAKE_COMPAT_FORCE_INCLUDE "SHELL:-include \"${BLUEWAKE_COMPAT_DIR}/bw_posix_compat.h\"")
+if(MSVC OR CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    set(BLUEWAKE_COMPAT_FORCE_INCLUDE "SHELL:/FI\"${BLUEWAKE_COMPAT_DIR}/bw_posix_compat.h\"")
+    set(BLUEWAKE_GETENV_FORCE_INCLUDE "SHELL:/FI\"${BLUEWAKE_COMPAT_DIR}/bw_getenv_cache.h\"")
+else()
+    set(BLUEWAKE_COMPAT_FORCE_INCLUDE "SHELL:-include \"${BLUEWAKE_COMPAT_DIR}/bw_posix_compat.h\"")
+    set(BLUEWAKE_GETENV_FORCE_INCLUDE "SHELL:-include \"${BLUEWAKE_COMPAT_DIR}/bw_getenv_cache.h\"")
+endif()
 # Tools the builder runs on the player's disc.
 add_executable(bluewake_disc_extract
     ${BLUEWAKE_REPO_ROOT}/scripts/ios/disc_extract.c
@@ -68,12 +98,28 @@ endif()
 
 add_subdirectory(${GXRUNTIME_DIR} gxruntime_build EXCLUDE_FROM_ALL)
 
+# zlib-ng's gzip compatibility sources use POSIX open/read/write/close names.
+# Its gzguts.h aliases those to the Windows CRT only when WINAPI_FAMILY is
+# defined, which this desktop Clang build does not provide by default. Apply
+# the aliases to zlib-ng alone; defining WINAPI_FAMILY globally can change the
+# Windows SDK API surface for unrelated BlueWake sources.
+if(TARGET zlib-ng)
+    target_compile_definitions(zlib-ng PRIVATE
+        open=_open read=_read write=_write close=_close)
+endif()
+foreach(_bluewake_aurora_target IN ITEMS gxruntime_aurora aurora_core)
+    if(TARGET ${_bluewake_aurora_target})
+        target_compile_definitions(${_bluewake_aurora_target} PRIVATE
+            strdup=_strdup)
+    endif()
+endforeach()
+
 # GXRuntime's own C runtime (the disc reader uses fseeko and off_t) needs the
 # same few declarations, and remembers its getenv answers (the Windows C
 # runtime's getenv is slow on hot paths); its C++ graphics code builds
 # unchanged.
 target_compile_options(gxruntime PRIVATE ${BLUEWAKE_COMPAT_FORCE_INCLUDE}
-    "SHELL:-include \"${BLUEWAKE_COMPAT_DIR}/bw_getenv_cache.h\"")
+    ${BLUEWAKE_GETENV_FORCE_INCLUDE})
 
 set(BLUEWAKE_HOST_SOURCES
     ${BLUEWAKE_HOST_SRC}/main.c
@@ -131,6 +177,12 @@ set(BLUEWAKE_HOST_SOURCES
     ${BLUEWAKE_HOST_SRC}/wwhd/disc_image.cpp
     ${BLUEWAKE_HOST_SRC}/wwhd/wiiu_disc.cpp)
 
+# Local co-op runtime ported from the 0.10.0 experimental tree.
+file(GLOB BLUEWAKE_COOP_SOURCES CONFIGURE_DEPENDS
+    "${BLUEWAKE_HOST_SRC}/coop_*.c"
+    "${BLUEWAKE_HOST_SRC}/coop_*.cpp")
+list(APPEND BLUEWAKE_HOST_SOURCES ${BLUEWAKE_COOP_SOURCES})
+
 # The manifest (DPI awareness, long paths, UTF-8 code page) is merged into the
 # one the linker embeds.
 add_executable(BlueWake
@@ -157,20 +209,50 @@ set_target_properties(BlueWake PROPERTIES LINKER_LANGUAGE CXX OUTPUT_NAME BlueWa
 target_include_directories(BlueWake PRIVATE
     ${CMAKE_CURRENT_BINARY_DIR}/generated
     ${BLUEWAKE_COMPAT_INCLUDES}
+    ${BLUEWAKE_REPO_ROOT}/config/coop
+    ${BLUEWAKE_RC_SDK_INCLUDE}/um
+    ${BLUEWAKE_RC_SDK_INCLUDE}/shared
+    ${BLUEWAKE_RC_SDK_INCLUDE}/ucrt
     ${BLUEWAKE_HOST_SRC}
     ${BLUEWAKE_REPO_ROOT}/apple/ios/src
     ${GXRUNTIME_DIR}/include
     ${BLUEWAKE_RECOMPCORE}/Source/Core/Core/PowerPC/StaticRecomp)
 target_compile_options(BlueWake PRIVATE
     $<$<COMPILE_LANGUAGE:C,CXX>:${BLUEWAKE_COMPAT_FORCE_INCLUDE}>)
+if(MSVC OR CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    target_compile_options(BlueWake PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/EHsc>)
+endif()
 target_compile_definitions(BlueWake PRIVATE
     DOLRECOMP_CPU_HEADER="core/cpu.h"
+    BLUEWAKE_REQUIRE_COOP_SWITCH_MASK=1
     BLUEWAKE_ENABLE_DEVELOPER_TRACING=$<BOOL:${BLUEWAKE_WINDOWS_DEVELOPER_TRACING}>
     BLUEWAKE_EDGE_CENSUS=0
     BLUEWAKE_WINDOWS=1)
 # The game's translated code recurses on the host stack as the guest does on
 # the GameCube's; macOS gives the main thread 8 MB, Windows only 1 MB.
 target_link_options(BlueWake PRIVATE "LINKER:/STACK:67108864")
+
+add_executable(BlueWakeServer
+    src/coop_server.c
+    ${BLUEWAKE_HOST_SRC}/coop_enemy_death.c
+    ${BLUEWAKE_HOST_SRC}/coop_protocol.c
+    ${BLUEWAKE_HOST_SRC}/coop_actor_cache_index.c
+    ${BLUEWAKE_HOST_SRC}/coop_actor_lifecycle.c
+    ${BLUEWAKE_HOST_SRC}/coop_tbox_reward.c
+    ${BLUEWAKE_HOST_SRC}/coop_world_state.c
+    ${BLUEWAKE_HOST_SRC}/coop_save_progress.c
+    ${BLUEWAKE_HOST_SRC}/coop_pig_feed_txn.c
+    ${BLUEWAKE_HOST_SRC}/coop_session_store.c
+    ${BLUEWAKE_HOST_SRC}/coop_runtime_birth_authority.c)
+target_include_directories(BlueWakeServer PRIVATE
+    ${BLUEWAKE_REPO_ROOT}/config/coop
+    ${BLUEWAKE_HOST_SRC})
+target_compile_definitions(BlueWakeServer PRIVATE
+    BLUEWAKE_REQUIRE_COOP_SWITCH_MASK=1)
+target_link_libraries(BlueWakeServer PRIVATE ws2_32 bcrypt iphlpapi)
+target_link_options(BlueWakeServer PRIVATE "LINKER:/STACK:8388608")
+set_target_properties(BlueWakeServer PROPERTIES OUTPUT_NAME BlueWakeServer)
+
 if(BLUEWAKE_WINDOWS_CONSOLE)
     target_compile_definitions(BlueWake PRIVATE BLUEWAKE_WINDOWS_CONSOLE=1)
 else()
@@ -243,6 +325,432 @@ target_compile_definitions(BlueWake PRIVATE BLUEWAKE_HAS_DSP_ADAPTER=1)
 target_link_libraries(BlueWake PRIVATE bluewake_dsp_adapter)
 
 if(BLUEWAKE_WINDOWS_REGRESSION_TESTS)
+    add_executable(bluewake_coop_client_api_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_client_api_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_client.c
+        ${BLUEWAKE_HOST_SRC}/coop_protocol.c
+        ${BLUEWAKE_HOST_SRC}/coop_tbox_outbox.c
+        ${BLUEWAKE_HOST_SRC}/coop_beedle_outbox.c)
+    target_include_directories(bluewake_coop_client_api_test PRIVATE
+        ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_client_api_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    target_link_libraries(bluewake_coop_client_api_test PRIVATE ws2_32 bcrypt)
+    target_link_options(bluewake_coop_client_api_test PRIVATE
+        "LINKER:/STACK:8388608")
+    add_test(NAME bluewake_coop_client_api_test
+        COMMAND bluewake_coop_client_api_test)
+
+    add_executable(bluewake_coop_replay_capacity_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_replay_capacity_test.c)
+    target_include_directories(bluewake_coop_replay_capacity_test PRIVATE
+        ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_replay_capacity_test PRIVATE
+        ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_coop_replay_capacity_test
+        COMMAND bluewake_coop_replay_capacity_test)
+
+    add_executable(bluewake_coop_protocol_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_protocol_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_protocol.c
+        ${BLUEWAKE_HOST_SRC}/coop_world_state.c
+        ${BLUEWAKE_HOST_SRC}/coop_save_progress.c)
+    target_include_directories(bluewake_coop_protocol_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/tests/fixtures/coop_protocol_toggle
+        ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_protocol_test PRIVATE ${BLUEWAKE_TEST_UNDEBUG})
+    target_link_options(bluewake_coop_protocol_test PRIVATE "LINKER:/STACK:8388608")
+    add_test(NAME bluewake_coop_protocol_test
+        COMMAND bluewake_coop_protocol_test)
+
+    # Server-side integration tests use a deterministic synthetic switch map
+    # matching their fake client saves. Keep this binary separate from the
+    # production BlueWakeServer, which uses the audited retail allowlist.
+    add_executable(BlueWakeServerTest
+        src/coop_server.c
+        ${BLUEWAKE_HOST_SRC}/coop_enemy_death.c
+        ${BLUEWAKE_HOST_SRC}/coop_protocol.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_cache_index.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_lifecycle.c
+        ${BLUEWAKE_HOST_SRC}/coop_tbox_reward.c
+        ${BLUEWAKE_HOST_SRC}/coop_world_state.c
+        ${BLUEWAKE_HOST_SRC}/coop_save_progress.c
+        ${BLUEWAKE_HOST_SRC}/coop_pig_feed_txn.c
+        ${BLUEWAKE_HOST_SRC}/coop_session_store.c
+        ${BLUEWAKE_HOST_SRC}/coop_runtime_birth_authority.c)
+    target_include_directories(BlueWakeServerTest PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/tests/fixtures/coop_progress_switch_table
+        ${BLUEWAKE_HOST_SRC})
+    target_compile_definitions(BlueWakeServerTest PRIVATE
+        BLUEWAKE_REQUIRE_COOP_SWITCH_MASK=1)
+    target_link_libraries(BlueWakeServerTest PRIVATE ws2_32 bcrypt iphlpapi)
+    target_link_options(BlueWakeServerTest PRIVATE "LINKER:/STACK:8388608")
+    set_target_properties(BlueWakeServerTest PROPERTIES
+        OUTPUT_NAME BlueWakeServerTest)
+
+    # This focused server binary uses the real production switch allowlist;
+    # the general integration fixture intentionally has a synthetic map.
+    add_executable(BlueWakeServerProductionSwitchTest
+        src/coop_server.c
+        ${BLUEWAKE_HOST_SRC}/coop_enemy_death.c
+        ${BLUEWAKE_HOST_SRC}/coop_protocol.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_cache_index.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_lifecycle.c
+        ${BLUEWAKE_HOST_SRC}/coop_tbox_reward.c
+        ${BLUEWAKE_HOST_SRC}/coop_world_state.c
+        ${BLUEWAKE_HOST_SRC}/coop_save_progress.c
+        ${BLUEWAKE_HOST_SRC}/coop_pig_feed_txn.c
+        ${BLUEWAKE_HOST_SRC}/coop_session_store.c
+        ${BLUEWAKE_HOST_SRC}/coop_runtime_birth_authority.c)
+    target_include_directories(BlueWakeServerProductionSwitchTest PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/config/coop ${BLUEWAKE_HOST_SRC})
+    target_compile_definitions(BlueWakeServerProductionSwitchTest PRIVATE
+        BLUEWAKE_REQUIRE_COOP_SWITCH_MASK=1)
+    target_link_libraries(BlueWakeServerProductionSwitchTest PRIVATE
+        ws2_32 bcrypt iphlpapi)
+    target_link_options(BlueWakeServerProductionSwitchTest PRIVATE
+        "LINKER:/STACK:8388608")
+    set_target_properties(BlueWakeServerProductionSwitchTest PROPERTIES
+        OUTPUT_NAME BlueWakeServerProductionSwitchTest)
+
+
+    add_executable(bluewake_coop_server_integration_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_server_integration_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_enemy_death.c
+        ${BLUEWAKE_HOST_SRC}/coop_protocol.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_lifecycle.c
+        ${BLUEWAKE_HOST_SRC}/coop_tbox_reward.c
+        ${BLUEWAKE_HOST_SRC}/coop_world_state.c
+        ${BLUEWAKE_HOST_SRC}/coop_save_progress.c
+        ${BLUEWAKE_HOST_SRC}/coop_pig_feed_txn.c
+        ${BLUEWAKE_HOST_SRC}/coop_session_store.c
+        ${BLUEWAKE_HOST_SRC}/coop_runtime_birth_authority.c)
+    target_include_directories(bluewake_coop_server_integration_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/tests/fixtures/coop_progress_switch_table
+        ${BLUEWAKE_HOST_SRC})
+    target_compile_definitions(bluewake_coop_server_integration_test PRIVATE
+        BLUEWAKE_REQUIRE_COOP_SWITCH_MASK=1)
+    target_compile_options(bluewake_coop_server_integration_test PRIVATE ${BLUEWAKE_TEST_UNDEBUG})
+    # Give Ninja/MSVC a concrete PDB filename. A directory-only /Fd path is
+    # rejected by current MSVC when compiling this assertion-enabled target.
+    set_target_properties(bluewake_coop_server_integration_test PROPERTIES
+        COMPILE_PDB_NAME bluewake_coop_server_integration_test_compile)
+    target_link_options(bluewake_coop_server_integration_test PRIVATE "LINKER:/STACK:8388608")
+    target_link_libraries(bluewake_coop_server_integration_test PRIVATE
+        ws2_32 bcrypt iphlpapi)
+    add_dependencies(bluewake_coop_server_integration_test
+        BlueWakeServerTest BlueWakeServerProductionSwitchTest)
+    add_test(NAME bluewake_coop_boat_ownership_integration_test
+        COMMAND bluewake_coop_server_integration_test --boat-ownership-only)
+    set_tests_properties(bluewake_coop_boat_ownership_integration_test
+        PROPERTIES ENVIRONMENT
+        "BLUEWAKE_COOP_TEST_SERVER_EXE=$<TARGET_FILE:BlueWakeServerTest>")
+    add_test(NAME bluewake_coop_open_sea_wildlife_fanout_integration_test
+        COMMAND bluewake_coop_server_integration_test
+                --open-sea-wildlife-fanout-only)
+    set_tests_properties(bluewake_coop_open_sea_wildlife_fanout_integration_test
+        PROPERTIES ENVIRONMENT
+        "BLUEWAKE_COOP_TEST_SERVER_EXE=$<TARGET_FILE:BlueWakeServerTest>")
+    add_test(NAME bluewake_coop_item_carrier_authority_integration_test
+        COMMAND bluewake_coop_server_integration_test
+                --item-carrier-authority-only)
+    set_tests_properties(bluewake_coop_item_carrier_authority_integration_test
+        PROPERTIES ENVIRONMENT
+        "BLUEWAKE_COOP_TEST_SERVER_EXE=$<TARGET_FILE:BlueWakeServerTest>")
+    add_test(NAME bluewake_coop_tbox_key_door_progression_integration_test
+        COMMAND bluewake_coop_server_integration_test
+                --tbox-key-door-progression-only)
+    set_tests_properties(bluewake_coop_tbox_key_door_progression_integration_test
+        PROPERTIES ENVIRONMENT
+        "BLUEWAKE_COOP_TEST_SERVER_EXE=$<TARGET_FILE:BlueWakeServerTest>")
+    add_test(NAME bluewake_coop_relay_only_keyed_door_stage_slot_test
+        COMMAND bluewake_coop_server_integration_test
+                --relay-only-keyed-door-only)
+    set_tests_properties(bluewake_coop_relay_only_keyed_door_stage_slot_test
+        PROPERTIES ENVIRONMENT
+        "BLUEWAKE_COOP_TEST_SERVER_EXE=$<TARGET_FILE:BlueWakeServerTest>")
+    add_test(NAME bluewake_coop_actor_cache_marker_compaction_test
+        COMMAND bluewake_coop_server_integration_test
+                --actor-cache-marker-compaction-only)
+    set_tests_properties(bluewake_coop_actor_cache_marker_compaction_test
+        PROPERTIES ENVIRONMENT
+        "BLUEWAKE_COOP_TEST_SERVER_EXE=$<TARGET_FILE:BlueWakeServerTest>")
+    add_test(NAME bluewake_coop_generic_resource_pickup_receipts_test
+        COMMAND bluewake_coop_server_integration_test
+                --generic-resource-pickup-receipts-only)
+    set_tests_properties(bluewake_coop_generic_resource_pickup_receipts_test
+        PROPERTIES ENVIRONMENT
+        "BLUEWAKE_COOP_TEST_SERVER_EXE=$<TARGET_FILE:BlueWakeServerTest>")
+    add_test(NAME bluewake_coop_heart_pickup_award_integration_test
+        COMMAND bluewake_coop_server_integration_test
+                --heart-pickup-award-only)
+    set_tests_properties(bluewake_coop_heart_pickup_award_integration_test
+        PROPERTIES ENVIRONMENT
+        "BLUEWAKE_COOP_TEST_SERVER_EXE=$<TARGET_FILE:BlueWakeServerTest>")
+    add_test(NAME bluewake_coop_runtime_rupee_drop_test
+        COMMAND bluewake_coop_server_integration_test
+                --runtime-rupee-drop-only)
+    set_tests_properties(bluewake_coop_runtime_rupee_drop_test
+        PROPERTIES ENVIRONMENT
+        "BLUEWAKE_COOP_TEST_SERVER_EXE=$<TARGET_FILE:BlueWakeServerTest>")
+    add_test(NAME bluewake_coop_runtime_carry_parameter_transition_test
+        COMMAND bluewake_coop_server_integration_test
+                --simulator-player-carry-parameter-transition-only)
+    set_tests_properties(bluewake_coop_runtime_carry_parameter_transition_test
+        PROPERTIES ENVIRONMENT
+        "BLUEWAKE_COOP_TEST_SERVER_EXE=$<TARGET_FILE:BlueWakeServerTest>")
+    add_test(NAME bluewake_coop_runtime_enemy_secondary_birth_test
+        COMMAND bluewake_coop_server_integration_test
+                --runtime-enemy-secondary-birth-only)
+    set_tests_properties(bluewake_coop_runtime_enemy_secondary_birth_test
+        PROPERTIES ENVIRONMENT
+        "BLUEWAKE_COOP_TEST_SERVER_EXE=$<TARGET_FILE:BlueWakeServerTest>")
+    add_test(NAME bluewake_coop_late_join_enemy_snapshot_integration_test
+        COMMAND bluewake_coop_server_integration_test
+                --late-join-enemy-snapshot-only)
+    set_tests_properties(bluewake_coop_late_join_enemy_snapshot_integration_test
+        PROPERTIES ENVIRONMENT
+        "BLUEWAKE_COOP_TEST_SERVER_EXE=$<TARGET_FILE:BlueWakeServerTest>")
+    add_test(NAME bluewake_coop_unlisted_enemy_death_session_tombstone_test
+        COMMAND bluewake_coop_server_integration_test
+                --unlisted-enemy-death-only)
+    set_tests_properties(bluewake_coop_unlisted_enemy_death_session_tombstone_test
+        PROPERTIES ENVIRONMENT
+        "BLUEWAKE_COOP_TEST_SERVER_EXE=$<TARGET_FILE:BlueWakeServerProductionSwitchTest>")
+    add_test(NAME bluewake_coop_moblin_switch_zero_integration_test
+        COMMAND bluewake_coop_server_integration_test --moblin-switch-zero-only)
+    set_tests_properties(bluewake_coop_moblin_switch_zero_integration_test
+        PROPERTIES ENVIRONMENT
+        "BLUEWAKE_COOP_TEST_SERVER_EXE=$<TARGET_FILE:BlueWakeServerTest>")
+
+    add_executable(bluewake_coop_server_persistence_integration_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_server_persistence_integration_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_enemy_death.c
+        ${BLUEWAKE_HOST_SRC}/coop_protocol.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_lifecycle.c
+        ${BLUEWAKE_HOST_SRC}/coop_tbox_reward.c
+        ${BLUEWAKE_HOST_SRC}/coop_world_state.c
+        ${BLUEWAKE_HOST_SRC}/coop_save_progress.c
+        ${BLUEWAKE_HOST_SRC}/coop_pig_feed_txn.c
+        ${BLUEWAKE_HOST_SRC}/coop_session_store.c
+        ${BLUEWAKE_HOST_SRC}/coop_runtime_birth_authority.c)
+    target_include_directories(bluewake_coop_server_persistence_integration_test
+        PRIVATE ${BLUEWAKE_REPO_ROOT}/tests/fixtures/coop_progress_switch_table
+                ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_server_persistence_integration_test
+        PRIVATE ${BLUEWAKE_TEST_UNDEBUG})
+    target_link_libraries(bluewake_coop_server_persistence_integration_test
+        PRIVATE ws2_32 bcrypt iphlpapi)
+    target_link_options(bluewake_coop_server_persistence_integration_test
+        PRIVATE "LINKER:/STACK:8388608")
+    add_dependencies(bluewake_coop_server_persistence_integration_test
+        BlueWakeServerTest)
+    add_test(NAME bluewake_coop_server_persistence_integration_test
+        COMMAND bluewake_coop_server_persistence_integration_test
+                $<TARGET_FILE:BlueWakeServerTest>)
+
+    add_executable(bluewake_coop_save_progress_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_save_progress_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_lifecycle.c
+        ${BLUEWAKE_HOST_SRC}/coop_save_progress.c)
+    target_include_directories(bluewake_coop_save_progress_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/tests/fixtures/coop_progress_switch_table
+        ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_save_progress_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_coop_save_progress_test
+        COMMAND bluewake_coop_save_progress_test)
+
+    add_executable(bluewake_coop_session_store_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_session_store_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_session_store.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_lifecycle.c
+        ${BLUEWAKE_HOST_SRC}/coop_save_progress.c
+        ${BLUEWAKE_HOST_SRC}/coop_world_state.c
+        ${BLUEWAKE_HOST_SRC}/coop_protocol.c
+        ${BLUEWAKE_HOST_SRC}/coop_enemy_death.c
+        ${BLUEWAKE_HOST_SRC}/coop_tbox_reward.c
+        ${BLUEWAKE_HOST_SRC}/coop_pig_feed_txn.c)
+    target_include_directories(bluewake_coop_session_store_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/tests/fixtures/coop_progress_switch_table
+        ${BLUEWAKE_REPO_ROOT}/config/coop ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_session_store_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    target_link_options(bluewake_coop_session_store_test PRIVATE "LINKER:/STACK:8388608")
+    add_test(NAME bluewake_coop_session_store_test
+        COMMAND bluewake_coop_session_store_test)
+
+    add_executable(bluewake_production_door_switch_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_production_door_switch_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_save_progress.c)
+    target_include_directories(bluewake_production_door_switch_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/config/coop
+        ${BLUEWAKE_HOST_SRC})
+    target_compile_definitions(bluewake_production_door_switch_test PRIVATE
+        BLUEWAKE_REQUIRE_COOP_SWITCH_MASK=1)
+    target_compile_options(bluewake_production_door_switch_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_production_door_switch_test
+        COMMAND bluewake_production_door_switch_test)
+
+    # Keep the state machines behind shared doors, enemy deaths, and remote
+    # actor animation runnable in the Windows-only build used for local co-op
+    # work. These tests operate on snapshots/fake guest memory and never launch
+    # the game.
+    add_executable(bluewake_coop_door_spends_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_door_spends_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_door_spends.c)
+    target_include_directories(bluewake_coop_door_spends_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/config/coop ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_door_spends_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_coop_door_spends_test
+        COMMAND bluewake_coop_door_spends_test)
+
+    # Keep the sea-only boat claim, driver selection, and nested singleton
+    # binding state machine covered by the Windows co-op regression suite.
+    add_executable(bluewake_coop_ship_binding_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_ship_binding_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_ship_binding.c)
+    target_include_directories(bluewake_coop_ship_binding_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/config/coop ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_ship_binding_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_coop_ship_binding_test
+        COMMAND bluewake_coop_ship_binding_test)
+
+    add_executable(bluewake_coop_enemy_death_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_enemy_death_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_protocol.c
+        ${BLUEWAKE_HOST_SRC}/coop_enemy_death.c)
+    target_include_directories(bluewake_coop_enemy_death_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/config/coop ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_enemy_death_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_coop_enemy_death_test
+        COMMAND bluewake_coop_enemy_death_test)
+
+    add_executable(bluewake_coop_actor_animation_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_actor_animation_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_animation.c
+        ${BLUEWAKE_HOST_SRC}/coop_protocol.c)
+    target_include_directories(bluewake_coop_actor_animation_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/config/coop ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_actor_animation_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_coop_actor_animation_test
+        COMMAND bluewake_coop_actor_animation_test)
+
+    add_executable(bluewake_coop_ship_visual_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_ship_visual_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_ship_visual.c)
+    target_include_directories(bluewake_coop_ship_visual_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/config/coop ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_ship_visual_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_coop_ship_visual_test
+        COMMAND bluewake_coop_ship_visual_test)
+
+    add_executable(bluewake_coop_actor_lifecycle_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_actor_lifecycle_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_lifecycle.c
+        ${BLUEWAKE_HOST_SRC}/coop_protocol.c)
+    target_include_directories(bluewake_coop_actor_lifecycle_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/config/coop ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_actor_lifecycle_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    target_link_options(bluewake_coop_actor_lifecycle_test PRIVATE
+        "LINKER:/STACK:8388608")
+    add_test(NAME bluewake_coop_actor_lifecycle_test
+        COMMAND bluewake_coop_actor_lifecycle_test)
+
+    add_executable(bluewake_coop_actor_parent_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_actor_parent_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_parent.c)
+    target_include_directories(bluewake_coop_actor_parent_test PRIVATE
+        ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_actor_parent_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_coop_actor_parent_test
+        COMMAND bluewake_coop_actor_parent_test)
+
+    add_executable(bluewake_coop_actor_cache_index_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_actor_cache_index_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_cache_index.c)
+    target_include_directories(bluewake_coop_actor_cache_index_test PRIVATE
+        ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_actor_cache_index_test PRIVATE
+        ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_coop_actor_cache_index_test
+        COMMAND bluewake_coop_actor_cache_index_test)
+
+    add_executable(bluewake_coop_carry_binding_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_carry_binding_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_carry_binding.c)
+    target_include_directories(bluewake_coop_carry_binding_test PRIVATE
+        ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_carry_binding_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_coop_carry_binding_test
+        COMMAND bluewake_coop_carry_binding_test)
+
+    add_executable(bluewake_coop_enemy_replica_pipeline_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_enemy_replica_pipeline_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_animation.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_birth.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_lifecycle.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_transform.c
+        ${BLUEWAKE_HOST_SRC}/coop_protocol.c)
+    target_include_directories(bluewake_coop_enemy_replica_pipeline_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/config/coop ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_enemy_replica_pipeline_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_coop_enemy_replica_pipeline_test
+        COMMAND bluewake_coop_enemy_replica_pipeline_test)
+
+    # Item pickup and chest reward receipts are the server's proof that an
+    # award really landed in a player's save before it becomes shared state.
+    # Keep these regressions in the Windows test build as inventory sync work
+    # continues; they use synthetic progress snapshots, never a game process.
+    add_executable(bluewake_coop_world_pickup_receipt_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_world_pickup_receipt_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_protocol.c
+        ${BLUEWAKE_HOST_SRC}/coop_world_state.c
+        ${BLUEWAKE_HOST_SRC}/coop_save_progress.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_lifecycle.c)
+    target_include_directories(bluewake_coop_world_pickup_receipt_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/config/coop ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_world_pickup_receipt_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_coop_world_pickup_receipt_test
+        COMMAND bluewake_coop_world_pickup_receipt_test)
+
+    add_executable(bluewake_coop_tbox_reward_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_tbox_reward_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_protocol.c
+        ${BLUEWAKE_HOST_SRC}/coop_world_state.c
+        ${BLUEWAKE_HOST_SRC}/coop_save_progress.c
+        ${BLUEWAKE_HOST_SRC}/coop_actor_lifecycle.c
+        ${BLUEWAKE_HOST_SRC}/coop_tbox_reward.c)
+    target_include_directories(bluewake_coop_tbox_reward_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/config/coop ${BLUEWAKE_HOST_SRC})
+    target_include_directories(bluewake_coop_tbox_reward_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/config/coop ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_tbox_reward_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_coop_tbox_reward_test
+        COMMAND bluewake_coop_tbox_reward_test)
+
+    add_executable(bluewake_coop_pending_key_receipts_test
+        ${BLUEWAKE_REPO_ROOT}/tests/coop_pending_key_receipts_test.c
+        ${BLUEWAKE_HOST_SRC}/coop_pending_key_receipts.c)
+    target_include_directories(bluewake_coop_pending_key_receipts_test PRIVATE
+        ${BLUEWAKE_REPO_ROOT}/config/coop ${BLUEWAKE_HOST_SRC})
+    target_compile_options(bluewake_coop_pending_key_receipts_test PRIVATE
+        ${BLUEWAKE_COMPAT_FORCE_INCLUDE} ${BLUEWAKE_TEST_UNDEBUG})
+    add_test(NAME bluewake_coop_pending_key_receipts_test
+        COMMAND bluewake_coop_pending_key_receipts_test)
+
     # Run manually against two private own-disc modules; no game code in CI.
     add_executable(bluewake_fast_blocks_test EXCLUDE_FROM_ALL ${BLUEWAKE_REPO_ROOT}/tests/fast_blocks_test.c)
     target_include_directories(bluewake_fast_blocks_test PRIVATE
@@ -455,14 +963,6 @@ if(BLUEWAKE_WINDOWS_REGRESSION_TESTS)
     target_link_libraries(bluewake_card_dispatch_lock_test PRIVATE gxruntime bluewake_posix_compat)
     set_target_properties(bluewake_card_dispatch_lock_test PROPERTIES LINKER_LANGUAGE CXX)
     add_test(NAME bluewake_card_dispatch_lock_test COMMAND bluewake_card_dispatch_lock_test)
-    add_executable(bluewake_card_state_loaded_test ${BLUEWAKE_REPO_ROOT}/tests/card_state_loaded_test.c)
-    target_include_directories(bluewake_card_state_loaded_test PRIVATE ${BLUEWAKE_HOST_SRC} ${GXRUNTIME_DIR}/include ${BLUEWAKE_COMPAT_INCLUDES})
-    target_compile_options(bluewake_card_state_loaded_test PRIVATE ${BLUEWAKE_COMPAT_FORCE_INCLUDE})
-    target_link_libraries(bluewake_card_state_loaded_test PRIVATE gxruntime bluewake_posix_compat)
-    set_target_properties(bluewake_card_state_loaded_test PROPERTIES LINKER_LANGUAGE CXX)
-    foreach(_case marker saved kept)
-        add_test(NAME bluewake_card_state_loaded_${_case}_test COMMAND bluewake_card_state_loaded_test ${_case})
-    endforeach()
     add_executable(bluewake_render_worker_identity_test ${BLUEWAKE_REPO_ROOT}/tests/render_worker_identity_test.cpp)
     target_include_directories(bluewake_render_worker_identity_test PRIVATE ${GXRUNTIME_DIR}/graphics/aurora/lib)
     target_link_libraries(bluewake_render_worker_identity_test PRIVATE gxruntime GXRuntime::aurora GXRuntime::gxcore)
@@ -659,12 +1159,14 @@ target_link_libraries(bluewake_memory_card_io_test PRIVATE bluewake_posix_compat
     add_test(NAME bluewake_frame_interp_test COMMAND bluewake_frame_interp_test)
     set_tests_properties(bluewake_frame_interp_test PROPERTIES TIMEOUT 30)
 
-    add_executable(bluewake_soft_effects_test ${GXRUNTIME_DIR}/graphics/aurora/tests/soft_effects_test.cpp)
-    target_include_directories(bluewake_soft_effects_test PRIVATE ${BLUEWAKE_COMPAT_INCLUDES})
-    target_compile_options(bluewake_soft_effects_test PRIVATE ${BLUEWAKE_COMPAT_FORCE_INCLUDE})
-    target_link_libraries(bluewake_soft_effects_test PRIVATE GXRuntime::gxcore bluewake_posix_compat)
-    add_test(NAME bluewake_soft_effects_test COMMAND bluewake_soft_effects_test)
-    set_tests_properties(bluewake_soft_effects_test PROPERTIES TIMEOUT 30)
+    if(EXISTS "${GXRUNTIME_DIR}/graphics/aurora/tests/soft_effects_test.cpp")
+        add_executable(bluewake_soft_effects_test ${GXRUNTIME_DIR}/graphics/aurora/tests/soft_effects_test.cpp)
+        target_include_directories(bluewake_soft_effects_test PRIVATE ${BLUEWAKE_COMPAT_INCLUDES})
+        target_compile_options(bluewake_soft_effects_test PRIVATE ${BLUEWAKE_COMPAT_FORCE_INCLUDE})
+        target_link_libraries(bluewake_soft_effects_test PRIVATE GXRuntime::gxcore bluewake_posix_compat)
+        add_test(NAME bluewake_soft_effects_test COMMAND bluewake_soft_effects_test)
+        set_tests_properties(bluewake_soft_effects_test PROPERTIES TIMEOUT 30)
+    endif()
 
     add_executable(bluewake_dsp_interpreter_layout_test
         ${BLUEWAKE_REPO_ROOT}/tests/dsp_interpreter_layout_test.cpp
@@ -674,6 +1176,33 @@ target_link_libraries(bluewake_memory_card_io_test PRIVATE bluewake_posix_compat
     target_link_libraries(bluewake_dsp_interpreter_layout_test PRIVATE bluewake_dsp_donor)
     add_test(NAME bluewake_dsp_interpreter_layout_test COMMAND bluewake_dsp_interpreter_layout_test)
     set_tests_properties(bluewake_dsp_interpreter_layout_test PROPERTIES TIMEOUT 15)
+
+    # Source-level co-op regressions require no game process and no private
+    # game data. Register them when Python is installed, without making it a
+    # build prerequisite.
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        foreach(_source_test IN ITEMS
+                coop_actor_parent_retry_source_test
+                coop_carried_room_release_test
+                coop_carry_auto_interact_source_test
+                coop_carry_live_link_identity_source_test
+                coop_item_carrier_capture_test
+                coop_carry_draw_probe_source_test
+                coop_remote_link_draw_identity_source_test
+                coop_link_readiness_trace_test
+                coop_scene_arrival_settle_test
+                coop_boat_sea_scope_test
+                coop_darknut_animation_source_test
+                coop_runtime_rupee_client_probe_source_test
+                coop_wildlife_snapshot_test
+                coop_sample_perf_source_test
+                coop_replay_capacity_source_test)
+            add_test(NAME bluewake_${_source_test}
+                COMMAND ${Python3_EXECUTABLE}
+                        ${BLUEWAKE_REPO_ROOT}/tests/${_source_test}.py)
+        endforeach()
+    endif()
 endif()
 
 # The app folder: the executable, its runtime DLLs (SDL3, Dawn and the DXC

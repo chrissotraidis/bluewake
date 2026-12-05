@@ -36,6 +36,126 @@ option reveal_sea_chart    15 off Reveal the full sea chart (new games)
 option sea_compass         16 off Correct the sea compass (east and west)
 option hd_triforce         17 off Shorter Triforce quest, as in Wind Waker HD
 option no_heart_pulse      18 off No heart pulsing (the gauge holds still)
+option coop_render         19 off Remote Link rendering (co-op)
+
+# Co-op draw-phase extension points: preserve native draws for registered
+# remote actors; after local Link's draw returns, submit fallback pose clones
+# only for remote actors that have not registered yet. Active-session only.
+hook 0x80108214 coop_render before 6   # first instruction after bl daPy_lk_c::draw returns
+hook 0x80108210 coop_render before 24  # identify remote Link actor before its native draw
+hook 0x800132E8 coop_render before 74  # opt-in trace of local Link MCA morph calculation during boat poses
+hook 0x80103494 coop_render before 75  # bind the ridden Red Lions at jointBeforeCB entry (not jointCB0)
+hook 0x80103A84 coop_render before 76  # restore the prior Red Lions at jointBeforeCB return
+hook 0x801036F8 coop_render before 77  # trace the ship-creation guard for rider arm joints
+hook 0x80103708 coop_render before 78  # trace the normal-boat-mode guard for rider arm joints
+hook 0x80103720 coop_render before 79  # confirm retail rider arm-angle adjustment ran
+hook 0x802F5090 coop_render before 7   # bypass shared-rig callback for remote models (Basic)
+hook 0x802F5258 coop_render before 81  # trace local Link Basic joint matrix after setAnmMtx
+hook 0x802F52BC coop_render before 8   # bypass shared-rig callback for remote models (Softimage)
+hook 0x802F5504 coop_render before 83  # trace local Link Softimage joint matrix after setAnmMtx
+hook 0x802F5508 coop_render before 9   # bypass shared-rig callback for remote models (Maya)
+hook 0x802F5720 coop_render before 85  # trace local Link Maya joint matrix after setAnmMtx
+hook 0x80102924 coop_render before 10  # keep remote Link registration from replacing local player/camera
+hook 0x80122D30 coop_render before 11  # select remote Link input/state during its actor execute
+hook 0x80122D40 coop_render before 12  # restore local player after remote Link actor execute
+hook 0x80122D44 coop_render before 13  # restore CPU context after scheduled remote actor creation
+hook 0x80125CE4 coop_render before 14  # retain local player pointer during remote Link phase 1
+hook 0x80125CE8 coop_render before 15  # retain local link-player pointer during remote phase 1
+hook 0x80125D30 coop_render before 17  # schedule next remote Link on actor phase 2; also restore injected create calls
+hook 0x80125CC8 coop_render before 18  # trace Link phase-1 entry for remote actor creation diagnostics
+hook 0x80125DA0 coop_render before 19  # observe cPhs phase-2 result before restoring actor register
+hook 0x8003CF08 coop_render before 22  # observe create-request handler execution
+hook 0x8003CF48 coop_render before 50  # capture Red Lions create-handler phase result
+hook 0x8003CFC4 coop_render before 23  # observe fpcCtRq_Handler create-queue passes
+hook 0x8003CE54 coop_render before 50  # capture the caller that begins request cancellation
+hook 0x8003CE7C coop_render before 50  # capture the exact instruction that sets request cancellation
+hook 0x8003CE90 coop_render before 50  # capture actor load-step result while cancellation helper runs
+hook 0x8003CEB8 coop_render before 50  # capture actor layer-handler result before queue cancellation
+hook 0x8003CED0 coop_render before 50  # capture final process-request cleanup result
+hook 0x8003D370 coop_render before 50  # capture the process actor's delete vote
+hook 0x8003D4A8 coop_render before 50  # capture process insertion into delete queue
+hook 0x8003D4B8 coop_render before 50  # capture execute-list lookup result during deletion
+hook 0x8003D4E0 coop_render before 50  # capture create-abort helper result
+hook 0x8003D624 coop_render before 50  # inspect process-table lookup result for ship request
+hook 0x8003D4C8 coop_render before 50  # capture execute-queue removal result
+hook 0x8003D51C coop_render before 50  # capture process deletion caller and state
+hook 0x8003D7B0 coop_render before 50  # capture execute layer-queue insertion result
+hook 0x8003D7C0 coop_render before 50  # capture execute line-queue insertion result
+# Pair the standard fopAcM_create(s16, ...) request with its returned process
+# ID. The simulator can then bind an exact birth to the actor when it registers,
+# rather than guessing among same-signature actors by position/order.
+hook 0x8002451C coop_render before 43  # capture runtime actor create signature at entry
+hook 0x80024594 coop_render before 44  # associate returned process ID with captured birth
+hook 0x80024710 coop_render before 45  # capture child actor create signature and parent
+hook 0x8002478C coop_render before 46  # associate child process ID with captured birth
+hook 0x80024814 coop_render before 47  # capture offset-child parent/profile at factory entry
+hook 0x800249D0 coop_render before 48  # associate offset-child process ID with captured birth
+# Both fastCreate overloads return an actor pointer in r3. The numeric
+# overload's entry/return capture the exact signature and resolve actor+4 to
+# its process ID. The string overload delegates to it; its entry is observed
+# but never misread as a numeric profile, and its return verifies pointer
+# propagation without issuing a duplicate birth ticket.
+hook 0x80024614 coop_render before 43  # numeric fastCreate(s16) entry; args match numeric create through r8
+hook 0x80024688 coop_render before 44  # numeric fastCreate return; r3 is actor pointer, PID is actor+4
+hook 0x8002468C coop_render before 43  # string fastCreate(char*) wrapper entry; do not parse name pointer as profile
+hook 0x8002470C coop_render before 44  # string fastCreate return; r3 propagates the inner actor pointer
+hook 0x8003EC84 coop_render before 29  # trace the enclosing frame-management pipeline
+hook 0x80024D44 coop_render before 25  # trace remote actor solid-heap allocation requests
+hook 0x800250E0 coop_render before 26  # record remote actor solid-heap allocation result
+hook 0x80011BE4 coop_render before 27  # trace mDoExt_createSolidHeapToCurrent for remote actor init
+hook 0x80011DDC coop_render before 28  # trace mDoExt_restoreCurrentHeap for remote actor init
+hook 0x8002362C coop_render before 30  # select nearest synchronized Link for this world actor
+hook 0x80023BD8 coop_render before 31  # restore player target after world actor execution
+hook 0x80023630 coop_render before 60  # resume local Link after a scheduled actor creation from Execute entry
+hook 0x80023540 coop_render before 32  # skip actor draw entirely on the headless simulator; simulation still executes
+hook 0x80023628 coop_render before 73  # restore the remote carried prop's original actor culling status at fopAc_Draw return
+hook 0x801066A4 coop_render before 61  # return false for a null remote-Link upper-ready virtual callback
+hook 0x802EEA2C coop_render before 40  # verify remote ship body/head reach J3DModel::entry
+hook 0x802F58D8 coop_render before 52  # trace visible Link meshes in J3DJoint::entryIn for remote clones
+# GZLE01 fpcBs_Delete: callback result is in r31; r30 is still the actor/base
+# pointer here. Runs only after the retail actor delete callback returns, before
+# fpcBs_DeleteAppend or cMl::free can tear down the actor allocation.
+hook 0x8003CA24 coop_render before 37  # publish tombstones and retire identity only after delete callback succeeds
+# GZLE01 checkJumpRideShip (0x8013F8AC-0x8013F984): read-only, one-attempt
+# trace. Registers/branch states were checked against the local GZLE01 DOL.
+hook 0x8013F8AC coop_render before 37  # entry before retail ChkCoHit gate
+hook 0x8013F8E8 coop_render before 37  # r3=collision-hit actor, r0=profile, CR0=ship-profile comparison
+hook 0x8013F938 coop_render before 37  # CR0=height comparison; ble rejects deltaY <= 5
+hook 0x8013F95C coop_render before 37  # CR0=horizontal-distance comparison; bge rejects distanceSquared >= 10000
+hook 0x8013F968 coop_render before 37  # r3=actual procShipJumpRide_init result
+hook 0x8014105C coop_render before 37  # procShipJumpRide_init entry; r3=Link, global ship singleton already scoped
+hook 0x8014113C coop_render before 37  # procShipJumpRide_init return; r3=actual native result
+hook 0x800261E8 coop_render before 34  # observe chest treasure-item creation requests
+hook 0x800F5C44 coop_render before 41  # capture TBOX reward factory's returned Demo_Item process ID
+hook d_a_demo_item.rel+0xA08 coop_render before 42  # after execItemGet; reject FLAG_UNK01 skip path
+hook 0x800F6434 coop_render before 35  # server-authorize collectible item pickup
+hook 0x800F6D0C coop_render before 36  # observe itemGetExecute return; r31 still holds the daItem actor
+hook 0x800F8950 coop_render before 70  # carry-draw probe at daItem_Draw, before chkDraw
+hook 0x800F9074 coop_render before 71  # carry-draw probe at DrawBase entry, proves chkDraw passed
+hook d_a_stone.rel+0x35B0 coop_render before 72  # DRC THROWSTONE draw callback, before its event-bit gate
+# Reserve one canonical bomb immediately before retail creates it, then commit
+# the reservation only on a successful factory return (or release on failure).
+hook 0x8010CA00 coop_render before 66 # daPy_lk_c::makeItemType Bomb Bag create gate
+hook 0x8010CA04 coop_render before 67 # fastCreate return; r3 is actor or null
+# GZLE01 dSv_info_c::onSwitch entry; r3=this, r4=switch ID, r5=room.
+# Read-only observation; native code continues with all original arguments.
+hook 0x8005DB24 coop_render before 38  # observe only generated-whitelist latching switch writes
+hook d_a_npc_bs1.rel+0x1FE4 coop_render before 62 # immediately after setEventReg(0x86FF) returns
+hook d_a_npc_bs1.rel+0x11E0 coop_render before 63 # before next_msgStatus prologue; r3=this, r4=message pointer
+hook d_a_npc_bs1.rel+0x1C74 coop_render before 64 # post-validation buy path, before retail side effects/debit
+hook d_a_npc_bs1.rel+0x1C78 coop_render after 68 # read-only return-value probe paired with site 64
+hook d_a_npc_bs1.rel+0x1E30 coop_render before 65 # read-only sample before retail rupee setter; no trade synchronization
+hook d_a_npc_bs1.rel+0x1E34 coop_render after 69 # read-only return-value probe paired with site 65
+hook 0x8005DCEC coop_render before 51  # observe momentary pressure-switch releases
+hook 0x8005E178 coop_render before 53  # capture completed dSv_info_c::revSwitch result
+hook 0x80141180 coop_render before 39  # prove retail Sail use entered procShipSteer_init
+hook 0x80025B8C coop_render before 49  # trace native Link-to-door event ordering
+hook 0x8006FEE8 coop_render before 54  # filter automatic TALK orders for a remote rider's Red Lions
+hook 0x800FC03C coop_render before 55  # arbitrate NPC_FA1 fairy heal before its final reward frame
+hook 0x800FC15C coop_render before 56  # receipt for completed NPC_FA1 fairy heal dispatch
+hook 0x800DF838 coop_render before 57  # capture the bomb actor at the normal fuse-expiry call
+hook 0x800DF990 coop_render before 58  # capture the bomb actor at the water explosion call
+hook d_a_nz.rel+0x2864 coop_render before 59  # capture the rat's active animation request
 
 # Instant text: every message draws at once and its timed waits are dropped
 # (native: the message data is patched in memory once it is loaded), and holding
@@ -169,7 +289,7 @@ site 0x801FD37C sea_compass insn 0x60000000 # neg r0, r0: the heading's sign
 # actionOpenWait reads the chest's item from its params into r4 just before
 # fopAcM_createItemForTrBoxDemo, and the hook swaps chart for shard there, so
 # the game shows the shard's own get-item demo.
-hook d_a_tbox.rel+0x2764 hd_triforce after 6     # rlwinm r4, r0, 24, 24, 31: the chest's item
+hook d_a_tbox.rel+0x2764 hd_triforce after 100   # rlwinm r4, r0, 24, 24, 31: the chest's item
 
 # No heart pulsing (BlueWake's own; Better Wind Waker has no such setting).
 # dMeter_heartLightMove animates a copy of the newest heart through

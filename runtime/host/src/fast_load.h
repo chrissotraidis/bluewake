@@ -15,6 +15,11 @@
 void bluewake_fast_load_attach(CPUState* cpu);
 // Once per retrace, with the emulation thread's CPU time in microseconds.
 void bluewake_fast_load_retrace(unsigned long long cpu_us);
+// Ask a headless simulator to follow its assigned player's current scene.
+// Requests are deferred while another overlap/scene transition is active.
+bool bluewake_fast_load_request_scene(CPUState* cpu,
+                                     const unsigned char stage_name[8],
+                                     signed char room);
 // While a scene change's black is fast-forwarded: no wall-clock pacing.
 bool bluewake_fast_load_fast_forward(void);
 // Reads BLUEWAKE_FADE_FRAMES and BLUEWAKE_FAST_FORWARD again (the options menu).

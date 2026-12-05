@@ -14,5 +14,11 @@ if(NOT TARGET bluewake_wwhd_disc_crypto)
         ${_wwhd_root}/runtime/host/src ${_wwhd_mbed}/include)
     target_compile_definitions(bluewake_wwhd_disc_crypto PRIVATE
         MBEDTLS_CONFIG_FILE="wwhd/disc_crypto_config.h")
+    # The local disc reader reports malformed images and cancellation through
+    # C++ exceptions; clang-cl disables them unless MSVC exception handling is
+    # explicitly enabled for this target.
+    if(MSVC OR CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        target_compile_options(bluewake_wwhd_disc_crypto PRIVATE /EHsc)
+    endif()
     set_target_properties(bluewake_wwhd_disc_crypto PROPERTIES POSITION_INDEPENDENT_CODE ON)
 endif()

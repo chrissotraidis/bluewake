@@ -34,6 +34,17 @@
 #include <sys/types.h>
 #include <time.h>
 
+/* POSIX names used by the shared host are not exported by the MSVC CRT.
+ * Keep these aliases confined to BlueWake and GXRuntime sources that receive
+ * this compatibility header; third-party dependencies retain their own
+ * platform shims. */
+#define access _access
+#define getcwd _getcwd
+#define getpid _getpid
+#define rmdir _rmdir
+#define strdup _strdup
+#define unlink _unlink
+
 #ifdef __cplusplus
 extern "C" {
 #endif

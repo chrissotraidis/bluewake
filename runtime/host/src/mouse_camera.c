@@ -166,11 +166,17 @@ static unsigned g_test_count;
 // as a mouse's would (for take_fresh_motion), instead of straight to the sums.
 static bool g_test_queue;
 // BLUEWAKE_MOUSE_TEST_ITEM=item[@retrace] (testing only): puts that item
-// (dItemNo, e.g. 0x27 the bow) in its inventory slot and on X, with arrows,
-// at the player's first update from that retrace (default 900), so the aiming
-// views can be tried on a save that does not have it yet.
+// (dItemNo, e.g. 0x27 the bow or 0x31 the Bomb Bag) in its inventory slot and
+// on X at the player's first update from that retrace (default 900). The bow
+// and Bomb Bag fixtures also seed their respective ammo counts.
 static int g_test_item = -1;
 static unsigned long long g_test_item_retrace = 900;
+// BLUEWAKE_MOUSE_TEST_ITEM_PERSIST=1: keep the test item installed while
+// authoritative shared-save snapshots are being replayed. This is test-only;
+// it lets a controlled input probe exercise retail item handling without
+// pretending the live co-op inventory path has already converged.
+static bool g_test_item_persistent;
+static bool g_test_item_reported;
 
 // The right stick as the camera (on unless BLUEWAKE_STICK_CAMERA=0). The game's own
 // C-stick camera (dCamera_c's manual camera) eases its turn in and out and
@@ -651,6 +657,9 @@ void bluewake_mouse_camera_attach(CPUState* cpu) {
         if (end != NULL && *end == '@')
             g_test_item_retrace = strtoull(end + 1, NULL, 0);
     }
+    const char* persistent_item = getenv("BLUEWAKE_MOUSE_TEST_ITEM_PERSIST");
+    g_test_item_persistent = persistent_item != NULL &&
+                             strcmp(persistent_item, "1") == 0;
 }
 
 // The right stick of whichever controller is tilted most (SDL's axes, -1..1,
@@ -1336,17 +1345,66 @@ static void sail_on_z_frame(CPUState* cpu) {
 // g_dComIfG_gameInfo (0x803C4C08) starts with the save's dSv_player_c:
 // mPlayerStatusA.mSelectItem[X] at +0x09 (an inventory slot),
 // mPlayerItem.mItems[21] at +0x3C, the arrow count at +0x69
-// (mItemRecord.mArrowNum) and its maximum at +0x6F (mItemMax.mArrowNum); the
+// (mItemRecord.mArrowNum) and its maximum at +0x6F (mItemMax.mArrowNum), and
+// the bomb count/max at +0x6A/+0x70; the
 // play state's copy of mSelectItem[X] (the item number the player reads) is
 // at 0x803CA7DB (play at +0x12A0, mSelectItem at play +0x4933).
 static void grant_test_item(CPUState* cpu) {
+    // The Power Bracelet is not an ordinary inventory-slot item. Mirror the
+    // retail award's persistent collectible bit and selected equipment byte so
+    // local co-op tests can verify that a live award reaches the other clients.
+    if (g_test_item == 0x28) {
+        const u8 equipped = mem_read8(cpu, 0x803C4C18u);
+        const u8 collect = mem_read8(cpu, 0x803C4CBEu);
+        if (equipped != 0x28u)
+            mem_write8(cpu, 0x803C4C18u, 0x28u);
+        if ((collect & 0x01u) == 0u)
+            mem_write8(cpu, 0x803C4CBEu, (u8)(collect | 0x01u));
+        if (!g_test_item_reported) {
+            fprintf(stderr,
+                    "[mouse] test: granted Power Bracelet 0x28 (disposable fixture)%s\n",
+                    g_test_item_persistent ? " (persistent)" : "");
+            g_test_item_reported = true;
+        }
+        if (!g_test_item_persistent)
+            g_test_item = -1;
+        return;
+    }
+    // The Hero's Sword is not a normal inventory-slot item. Its equipped
+    // value is dSv_player_get_item_c::mSword (guest address 0x803C4C16), and
+    // mCollect[0].bit0 is the transient sword-ownership bit (0x803C4CBC).
+    // Both offsets are also used by coop_save_progress.c and its tests.
+    if (g_test_item == 0x38) {
+        const u8 current_sword = mem_read8(cpu, 0x803C4C16u);
+        const u8 collect = mem_read8(cpu, 0x803C4CBCu);
+        if (current_sword != 0x38u)
+            mem_write8(cpu, 0x803C4C16u, 0x38u);
+        if ((collect & 0x01u) == 0u)
+            mem_write8(cpu, 0x803C4CBCu, (u8)(collect | 0x01u));
+        if (!g_test_item_reported) {
+            fprintf(stderr,
+                    "[mouse] test: equipped Hero's Sword 0x38 (disposable fixture)%s\n",
+                    g_test_item_persistent ? " (persistent)" : "");
+            g_test_item_reported = true;
+        }
+        if (!g_test_item_persistent)
+            g_test_item = -1;
+        return;
+    }
     static const struct {
         u8 item, slot;
     } kSlots[] = {{0x20, 0}, {0x22, 1}, {0x25, 3},  {0x2D, 5},  {0x34, 6},  {0x23, 8},
-                  {0x26, 8}, {0x27, 12}, {0x35, 12}, {0x36, 12}, {0x2F, 19}};
+                  {0x26, 8}, {0x27, 12}, {0x35, 12}, {0x36, 12}, {0x2F, 19},
+                  {0x31, 13}, {0x78, 1}};
     for (unsigned i = 0; i < sizeof kSlots / sizeof kSlots[0]; ++i) {
         if (kSlots[i].item != g_test_item)
             continue;
+        const bool changed =
+            mem_read8(cpu, 0x803C4C44u + kSlots[i].slot) != kSlots[i].item ||
+            mem_read8(cpu, 0x803C4C11u) != kSlots[i].slot ||
+            mem_read8(cpu, 0x803CA7DBu) != kSlots[i].item;
+        if (!changed)
+            break;
         mem_write8(cpu, 0x803C4C44u + kSlots[i].slot, kSlots[i].item);
         mem_write8(cpu, 0x803C4C11u, kSlots[i].slot);
         mem_write8(cpu, 0x803CA7DBu, kSlots[i].item);
@@ -1354,10 +1412,29 @@ static void grant_test_item(CPUState* cpu) {
             mem_write8(cpu, 0x803C4C71u, 30);
             mem_write8(cpu, 0x803C4C77u, 30);
         }
-        fprintf(stderr, "[mouse] test: item 0x%02X in slot %u, on X\n", g_test_item, kSlots[i].slot);
+        if (!g_test_item_reported) {
+            fprintf(stderr, "[mouse] test: item 0x%02X in slot %u, on X%s\n",
+                    kSlots[i].item, kSlots[i].slot,
+                    g_test_item_persistent ? " (persistent fixture)" : "");
+            g_test_item_reported = true;
+        }
         break;
     }
-    g_test_item = -1;
+    if (g_test_item_persistent && g_test_item == 0x31) {
+        // Shared progress can reconcile the Bomb Bag and its ammo separately.
+        // Keep this disposable test-only supply alive even when the slot and
+        // selection already match and grant_test_item's changed check is false.
+        mem_write8(cpu, 0x803C4C72u, 30);
+        mem_write8(cpu, 0x803C4C78u, 30);
+    }
+    if (!g_test_item_persistent)
+        g_test_item = -1;
+}
+
+void bluewake_mouse_camera_reapply_test_item(CPUState* cpu) {
+    if (cpu != NULL && g_test_item >= 0 &&
+        g_retrace >= g_test_item_retrace)
+        grant_test_item(cpu);
 }
 
 static void trace_camera(CPUState* cpu, u32 process) {
@@ -1413,19 +1490,6 @@ void bluewake_mouse_camera_hook(CPUState* cpu, u32 address) {
         sail_on_z_frame(cpu);
         aim_frame(cpu, player);
     }
-}
-
-// A save state was loaded: the camera in it is where the run that took it
-// left it, so the angles held from before the load would swing it round to
-// this run's last view. The game's camera leads again until the mouse or the
-// stick next turns it, and the wheel's distance eases in from the game's own.
-void bluewake_mouse_camera_state_loaded(void) {
-    g_held = false;
-    g_sum_x = g_sum_y = g_wheel = 0.0;
-    g_zoom_live = 1.0;
-    g_aim_ran = false;
-    g_aim_wait = 0;
-    g_aim_yaw_rest = 0.0;
 }
 
 void bluewake_mouse_camera_retrace(void) {

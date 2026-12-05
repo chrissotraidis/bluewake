@@ -1,0 +1,2 @@
+00:00:00.000 [coop-state] local=2 stage=sea room=44 active=1 peers=1:sea/r44/a1/j42,2:sea/r44/a1/j42,3:/r0/a0/j0,4:/r0/a0/j0 masks=active:3 same-room:3
+00:00:01.000 [coop] player 2 lost its server connection at network update 100; local play continues

@@ -359,6 +359,10 @@ bool first_launch() { return g_first_launch; }
 
 void apply_safe_mode() {
     g_safe_mode = true;
+    // Co-op identity includes mods/options. Recovery disables those settings,
+    // so a recovery launch must never try to join a live session with a
+    // different identity, even if stale launcher environment variables exist.
+    put_env("BLUEWAKE_SAFE_MODE", "1");
     g_safe_backed_up = !g_path.empty() && bw_launch_backup(g_path.c_str());
     if (!g_safe_backed_up)
         std::fprintf(stderr, g_path.empty() ? "[safe-mode] no settings file; only this session is reset\n"
