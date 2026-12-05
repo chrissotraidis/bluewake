@@ -52,7 +52,8 @@ PROFILE_HOST_PGO=scripts/builder/profiles/bluewake/host.profdata
 RECOMPCORE_URL=https://github.com/chrissotraidis/RecompCore.git
 # 0.13.0's batch (RecompCore #66, merged into bluewake-next as 7d3c18b1): #65, #62, #63, #58, #59, #51, #64 and #54 merged in that order, and a fix for #65 with #51: patches/recompcore/0209-0218; the pin is #66's head.
 # 0.13.0's second batch (RecompCore #70, on bluewake-next after #66): the fast Light distance blur (#67), the faster effects mask (#68) and edge smoothing (#69), all opt-in (irregularthanis): patches/recompcore/0219-0221; the pin is #70's head.
-RECOMPCORE_SHA=d733290f1d47acc12a464c77de5e50099b680890
+# The held presents dropped before ImGui and RmlUi shut down, so a present the render worker still holds at quit cannot draw them (#656, RecompCore #73, on bluewake-next after #70): patches/recompcore/0222; the pin is #73's head, merged into bluewake-next as 382e42e0.
+RECOMPCORE_SHA=a91a816ad76cd02115311f56d551ac324c741a14
 DOLRECOMP_SHA=b8b534591cba8ca7cd43943a655ee6e2591cf5de
 DAWN_URL=https://github.com/encounter/dawn/releases/download/v20260618.032059/dawn-ios-arm64.tar.gz
 DAWN_SHA256=ada0bafc173152d80eba7c3b2f9609a71185d5809cbd5dd3251b91a0803a7ae2

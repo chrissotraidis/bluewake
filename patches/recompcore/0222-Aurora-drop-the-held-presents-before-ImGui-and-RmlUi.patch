@@ -1,0 +1,60 @@
+From a91a816ad76cd02115311f56d551ac324c741a14 Mon Sep 17 00:00:00 2001
+From: Chris Sotraidis <56282582+chrissotraidis@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 13:38:02 +0900
+Subject: [PATCH] Aurora: drop the held presents before ImGui and RmlUi shut
+ down (bluewake#656)
+
+---
+ GXRuntime/graphics/aurora/lib/aurora.cpp     | 4 +++-
+ GXRuntime/graphics/aurora/lib/gfx/common.cpp | 5 +++++
+ GXRuntime/graphics/aurora/lib/gfx/common.hpp | 3 +++
+ 3 files changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/GXRuntime/graphics/aurora/lib/aurora.cpp b/GXRuntime/graphics/aurora/lib/aurora.cpp
+index ecb64870f9..ca81830119 100644
+--- a/GXRuntime/graphics/aurora/lib/aurora.cpp
++++ b/GXRuntime/graphics/aurora/lib/aurora.cpp
+@@ -215,7 +215,9 @@ AuroraInfo initialize(int argc, char* argv[], const AuroraConfig& config) noexce
+ 
+ void shutdown() noexcept {
+ #ifdef AURORA_ENABLE_GX
+-  gfx::render_worker::synchronize();
++  // The worker's idle hook still presents held frames, which draw ImGui (the FPS counter) and
++  // RmlUi: drop them before those shut down (bluewake#656, a SIGSEGV in ImGui_ImplWGPU_RenderDrawData).
++  gfx::drop_deferred_presents();
+ #ifdef AURORA_ENABLE_RMLUI
+   rmlui::shutdown();
+ #endif
+diff --git a/GXRuntime/graphics/aurora/lib/gfx/common.cpp b/GXRuntime/graphics/aurora/lib/gfx/common.cpp
+index ccd719f045..6d34a25069 100644
+--- a/GXRuntime/graphics/aurora/lib/gfx/common.cpp
++++ b/GXRuntime/graphics/aurora/lib/gfx/common.cpp
+@@ -3708,6 +3708,11 @@ void gpu_synchronize() { render_worker::synchronize(); }
+ 
+ void flush_deferred_presents() { run_deferred_present(); }
+ 
++void drop_deferred_presents() {
++  render_worker::enqueue_work([] { g_deferredPresents.clear(); });
++  render_worker::synchronize();
++}
++
+ void note_render_overload(double waitMs) noexcept {
+   frame_interp::note_overload(frame_interp::OverloadCause::LateDrawable, waitMs);
+ }
+diff --git a/GXRuntime/graphics/aurora/lib/gfx/common.hpp b/GXRuntime/graphics/aurora/lib/gfx/common.hpp
+index 973d82d430..45c3c4d915 100644
+--- a/GXRuntime/graphics/aurora/lib/gfx/common.hpp
++++ b/GXRuntime/graphics/aurora/lib/gfx/common.hpp
+@@ -252,6 +252,9 @@ void gpu_synchronize();
+ // On the render worker: every deferred present still waiting, now, in order
+ // (before the swapchain they were made for is reconfigured).
+ void flush_deferred_presents();
++// At shutdown: drops the deferred presents still waiting, on the render worker after everything
++// queued, and waits for it. Their callbacks draw ImGui and RmlUi, so this goes before those shut down.
++void drop_deferred_presents();
+ void after_present() noexcept;
+ // Rendering fell behind: fewer in-between frames for a while (frame_interp::note_overload).
+ void note_render_overload(double waitMs) noexcept;
+-- 
+2.46.0
+
