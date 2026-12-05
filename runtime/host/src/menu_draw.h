@@ -225,8 +225,12 @@ inline void draw_tab(bw_settings::Tab tab) {
     for (const bw_settings::Setting& s : bw_settings::kSettings) {
         if (s.tab != tab || (s.experimental != nullptr && s.pane == nullptr))
             continue;
-        if (s.pane != nullptr && (pane == nullptr || std::strcmp(pane, s.pane) != 0))
+        // A pane's button is a row of its own, its name on the slip.
+        if (s.pane != nullptr && (pane == nullptr || std::strcmp(pane, s.pane) != 0)) {
+            bw_menu_row_begin();
             open = bw_menu_pane(s.pane);
+            bw_menu_row_end(s.pane, "");
+        }
         pane = s.pane;
         if (pane == nullptr) {
             draw_setting(s);

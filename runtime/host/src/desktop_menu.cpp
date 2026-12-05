@@ -1275,8 +1275,14 @@ void draw_menu(const bw_platform::Look& look) {
         static int shown = 0;
         // The tab a bumper asked for: the cursor goes to its first setting
         // that can be changed, every time. Left to itself it landed on the
-        // header or the footer, differently each time.
+        // header or the footer, differently each time. The same when the menu
+        // opens, so the light is on a row from the start, as in the game's
+        // own menus.
         static int focus_tab = -1;
+        static int last_frame = -10;
+        if (ImGui::GetFrameCount() != last_frame + 1)
+            focus_tab = shown;
+        last_frame = ImGui::GetFrameCount();
         if (pad.tab_step != 0) {
             shown = (shown + kTabCount + pad.tab_step) % kTabCount;
             focus_tab = shown;
