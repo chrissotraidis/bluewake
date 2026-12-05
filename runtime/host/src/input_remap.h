@@ -9,7 +9,8 @@
 //                                      (nothing); "" is the default, left A
 //   BLUEWAKE_KEY_MAP=13,14,24,12,20,8,21,40
 //                                      SDL scancodes for A B X Y Z L R Start;
-//                                      "" is the default, J K U I Q E R Return
+//                                      "" is the default, J K U I Q E R Return;
+//                                      -1 is no key
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
@@ -133,7 +134,9 @@ inline bool bw_key_allowed(int scancode) {
     }
 }
 
-// "" or a malformed value: the default (and false).
+// "" or a malformed value: the default (and false). A key the game can't have,
+// or one an earlier button already has, leaves only that button with no key
+// (PAD_KEY_INVALID); the others keep theirs (#683).
 inline bool bw_key_map_parse(const std::string& text, BwKeyMap* map) {
     *map = bw_key_map_default();
     int v[BW_KEY_BUTTONS];
@@ -142,14 +145,11 @@ inline bool bw_key_map_parse(const std::string& text, BwKeyMap* map) {
                     &v[7], &trailing) != BW_KEY_BUTTONS)
         return false;
     for (int i = 0; i < BW_KEY_BUTTONS; i++) {
-        if (!bw_key_allowed(v[i]))
-            return false;
+        map->scancode[i] = bw_key_allowed(v[i]) ? v[i] : PAD_KEY_INVALID;
         for (int j = 0; j < i; j++)
-            if (v[j] == v[i])
-                return false;
+            if (map->scancode[j] == map->scancode[i])
+                map->scancode[i] = PAD_KEY_INVALID;
     }
-    for (int i = 0; i < BW_KEY_BUTTONS; i++)
-        map->scancode[i] = v[i];
     return true;
 }
 
@@ -175,6 +175,8 @@ inline void bw_key_map_set(BwKeyMap* map, int index, int scancode) {
 }
 
 inline const char* bw_key_name(int scancode) {
+    if (scancode == PAD_KEY_INVALID)
+        return "None";
     const char* name = SDL_GetScancodeName(static_cast<SDL_Scancode>(scancode));
     return name != nullptr && name[0] != '\0' ? name : "?";
 }
