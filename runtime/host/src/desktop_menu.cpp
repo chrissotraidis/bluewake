@@ -294,6 +294,12 @@ void apply_key_map() {
     if (bw_apply_key_map(0, map)) {
         applied = true;
         last = text;
+        for (int i = 0; i < BW_KEY_BUTTONS; i++)
+            if (map.scancode[i] == PAD_KEY_INVALID)
+                std::fprintf(stderr, "[settings] BLUEWAKE_KEY_MAP: GameCube %s has no key, because its saved key "
+                                     "can't be used or another button has it; choose one in Controls > Keyboard "
+                                     "mapping\n",
+                             kBwKeyNames[i]);
     }
 }
 
