@@ -1,0 +1,7 @@
+# Priorities, week of 7 December 2026
+
+1. **Controller save states ([#687](https://github.com/chrissotraidis/bluewake/pull/687), [#357](https://github.com/chrissotraidis/bluewake/issues/357)).** Test on a real controller: Back with X saves, Back with Y loads, and Back alone still opens the menu. Then merge.
+2. **Xcode 16 profiles ([#684](https://github.com/chrissotraidis/bluewake/pull/684), [#682](https://github.com/chrissotraidis/bluewake/issues/682)).** stpatriarch is testing. Close #682 when it's confirmed.
+3. **Quit crash ([#685](https://github.com/chrissotraidis/bluewake/pull/685), [#656](https://github.com/chrissotraidis/bluewake/issues/656)).** Merged from the stack and the shutdown order. irregularthanis may rerun the Steam Deck set to confirm.
+4. **Waiting on others.** Confirmations on [#620](https://github.com/chrissotraidis/bluewake/issues/620), [#336](https://github.com/chrissotraidis/bluewake/issues/336) and [#535](https://github.com/chrissotraidis/bluewake/issues/535). jkoehler11's rebase of [#648](https://github.com/chrissotraidis/bluewake/pull/648) with NeroGrande's `pt-br.txt`. pdale-boop's minimal HUD for [#675](https://github.com/chrissotraidis/bluewake/issues/675). The rest of [#683](https://github.com/chrissotraidis/bluewake/issues/683) (any key on any control).
+5. **Old drafts.** Keep or close [#342](https://github.com/chrissotraidis/bluewake/pull/342) and [#347](https://github.com/chrissotraidis/bluewake/pull/347).
