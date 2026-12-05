@@ -29,17 +29,13 @@ void bluewake_edge_set_menu_path_observation(bool enabled) {
 u64 bluewake_edge_menu_execute_calls(void) { return g_menu_execute_calls; }
 u64 bluewake_edge_menu_collect_calls(void) { return g_menu_collect_calls; }
 
-bool bluewake_edge_address_requires_host(u32 address, u32 module1_raw_base) {
-    // This runs once per boundary-loop dispatch and almost every call is a miss,
-    // so the switches below are the whole cost of a miss. The set they match is
-    // fixed and small, so it is also a perfect hash: one multiply, one load and
-    // one compare rejects anything that cannot match, and a hit falls through to
-    // the switches, which stay the authority. The module-1 alias is dynamic, so
-    // it is checked explicitly rather than through the table.
+bool bluewake_edge_address_requires_host_prefiltered(
+    u32 address, u32 module1_raw_base) {
+    // The chassis has already checked the generated table using its canonical
+    // address. Keep the dynamic module-1 alias explicit and let the switches
+    // remain the authority for every static key.
     const bool module1_alias =
         module1_raw_base != 0u && address == module1_raw_base + 0xD4u;
-    if (!module1_alias && !bluewake_edge_maybe_intercept(address))
-        return false;
     if (bluewake_card_runtime_intercepts(address))
         return true;
 
@@ -63,10 +59,23 @@ bool bluewake_edge_address_requires_host(u32 address, u32 module1_raw_base) {
     }
 }
 
-bool bluewake_edge_observation_requires_host(u32 canonical_address) {
-    if (!bluewake_edge_maybe_intercept(canonical_address))
+bool bluewake_edge_address_requires_host(u32 address, u32 module1_raw_base) {
+    // Standalone callers retain the full validation. The chassis uses the
+    // prefiltered form after its canonical-address fast reject, avoiding a
+    // second table probe on intercepted block boundaries.
+    const bool module1_alias =
+        module1_raw_base != 0u && address == module1_raw_base + 0xD4u;
+    if (!module1_alias && !bluewake_edge_maybe_intercept(address))
         return false;
+    return bluewake_edge_address_requires_host_prefiltered(
+        address, module1_raw_base);
+}
+
+bool bluewake_edge_observation_requires_host_prefiltered(
+    u32 canonical_address) {
     switch (canonical_address) {
+    case 0x80012D78u: // mDoExt_McaMorf::setAnm: capture KAMOME clip IDs.
+        return true;
     case 0x81E01B88u:
     case 0x81E01BA4u:
     case 0x802315A8u:
@@ -105,6 +114,13 @@ bool bluewake_edge_observation_requires_host(u32 canonical_address) {
     default:
         return false;
     }
+}
+
+bool bluewake_edge_observation_requires_host(u32 canonical_address) {
+    if (!bluewake_edge_maybe_intercept(canonical_address))
+        return false;
+    return bluewake_edge_observation_requires_host_prefiltered(
+        canonical_address);
 }
 
 // bluewake_edge_requires_host is defined in the header: it runs once per block

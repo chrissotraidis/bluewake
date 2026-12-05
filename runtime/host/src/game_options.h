@@ -5,6 +5,10 @@
 
 #include <stdbool.h>
 
+typedef u32 (*BlueWakeCoopDrawPostFn)(CPUState* cpu);
+typedef u32 (*BlueWakeCoopCalcBypassFn)(CPUState* cpu, u32 hook_id);
+typedef u32 (*BlueWakeCoopLifecycleFn)(CPUState* cpu, u32 hook_id);
+
 // Game options (mods/betterww/options.txt, docs/MODS.md): Better Wind Waker's
 // settings as switches. The option sites in the composite read the switches;
 // this sets them, runs the native code at the hook sites, writes the options'
@@ -16,12 +20,13 @@
 // their sites ("betterww") is enabled.
 
 // At boot, after the mods are enabled and before the first dispatch.
-void bluewake_game_options_enable(void* lib, CPUState* cpu, bool mod_enabled);
+bool bluewake_game_options_enable(void* lib, CPUState* cpu, bool mod_enabled,
+                                  bool coop_enabled,
+                                  BlueWakeCoopDrawPostFn coop_draw_post,
+                                  BlueWakeCoopCalcBypassFn coop_calc_bypass,
+                                  BlueWakeCoopLifecycleFn coop_lifecycle);
 // Once per retrace.
 void bluewake_game_options_retrace(CPUState* cpu);
-// A save state was loaded: instant text looks for the messages again
-// (`reapply`; without it the state's messages are left as they are).
-void bluewake_game_options_state_loaded(bool reapply);
 // The options the game module offers, for a settings menu: the name at a
 // position (the setting's key), its title, whether it is on by default and
 // whether it is on now; NULL past the last, or before the game has started.

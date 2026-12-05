@@ -44,7 +44,6 @@ add_executable(bluewake_host
     src/audio_watch.c
     src/fast_load.c
     src/fps_watch.c
-    src/perf_monitor.c
     src/dpad_menus.c
     src/jump_button.c
     src/climb.c
@@ -76,10 +75,41 @@ add_executable(bluewake_host
     src/pad_event_schedule.c
     src/pad_waypoint.c
     src/pad_wire.c
+    src/coop_input_events.c
+    src/coop_actor_input.c
+    src/coop_carry_binding.c
+    src/coop_render_clone.c
+    src/coop_ship_binding.c
+    src/coop_ship_visual.c
+    src/coop_actor_animation.c
+    src/coop_actor_index.c
+    src/coop_placed_replica_index.c
+    src/coop_runtime_identity_index.c
+    src/coop_actor_lifecycle.c
+    src/coop_actor_birth.c
+    src/coop_actor_parent.c
+    src/coop_actor_transform.c
+    src/coop_crab_effect.c
+    src/coop_protocol.c
+    src/coop_world_state.c
+    src/coop_pig_feed_txn.c
+    src/coop_door_spends.c
+    src/coop_tbox_reward.c
+    src/coop_tbox_outbox.c
+    src/coop_pending_key_receipts.c
+    src/coop_client.c
+    src/coop_beedle_outbox.c
+    src/coop_pickup_state.c
+    src/coop_save_progress.c
+    src/coop_identity.cpp
+    src/coop_tick_perf.c
     src/rel_scratch_allocator.c
     src/scheduler_contract.c
     src/save_state.c)
 target_link_libraries(bluewake_host PRIVATE gxruntime GXRuntime::aurora z xxhash)
+if(WIN32)
+    target_link_libraries(bluewake_host PRIVATE ws2_32)
+endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/wwhd_disc_crypto.cmake")
 target_link_libraries(bluewake_host PRIVATE bluewake_wwhd_disc_crypto)
 # The options menu (settings_menu.cpp) draws with Aurora's Dear ImGui.
@@ -88,11 +118,13 @@ if(TARGET imgui)
 endif()
 set_target_properties(bluewake_host PROPERTIES LINKER_LANGUAGE CXX)
 target_include_directories(bluewake_host PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../config/coop
     ${GXRUNTIME_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../../ref/recompcore/Source/Core/Core/PowerPC/StaticRecomp
 )
 target_compile_definitions(bluewake_host PRIVATE
     DOLRECOMP_CPU_HEADER="core/cpu.h"
+    BLUEWAKE_REQUIRE_COOP_SWITCH_MASK=1
     BLUEWAKE_ENABLE_DEVELOPER_TRACING=$<BOOL:${BLUEWAKE_ENABLE_DEVELOPER_TRACING}>
     BLUEWAKE_EDGE_CENSUS=$<BOOL:${BLUEWAKE_EDGE_CENSUS}>)
 
@@ -172,22 +204,6 @@ add_executable(bluewake_fps_watch_test ../../tests/fps_watch_test.c src/fps_watc
 target_link_libraries(bluewake_fps_watch_test PRIVATE gxruntime)
 target_include_directories(bluewake_fps_watch_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 add_test(NAME bluewake_fps_watch_test COMMAND bluewake_fps_watch_test)
-
-add_executable(bluewake_perf_monitor_test ../../tests/perf_monitor_test.c src/perf_monitor.c)
-target_include_directories(bluewake_perf_monitor_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-add_test(NAME bluewake_perf_monitor_test COMMAND bluewake_perf_monitor_test)
-set_tests_properties(bluewake_perf_monitor_test PROPERTIES TIMEOUT 30)
-
-# The panel's hand-written Vulkan structures against the real header, where the build
-# has one (the renderer's pinned headers do): a moved field would otherwise show as a
-# garbled card name rather than a build error.
-add_executable(bluewake_perf_monitor_vk_layout_test ../../tests/perf_monitor_vk_layout_test.c)
-target_include_directories(bluewake_perf_monitor_vk_layout_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-if(EXISTS ${GXRUNTIME_DIR}/Externals/Vulkan-Headers/include/vulkan/vulkan.h)
-    target_include_directories(bluewake_perf_monitor_vk_layout_test
-        PRIVATE ${GXRUNTIME_DIR}/Externals/Vulkan-Headers/include)
-endif()
-add_test(NAME bluewake_perf_monitor_vk_layout_test COMMAND bluewake_perf_monitor_vk_layout_test)
 
 add_executable(bluewake_bmg_patch_test ../../tests/bmg_patch_test.c)
 target_include_directories(bluewake_bmg_patch_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -520,16 +536,6 @@ target_include_directories(bluewake_card_runtime_test PRIVATE
 )
 add_test(NAME bluewake_card_runtime_test COMMAND bluewake_card_runtime_test)
 
-add_executable(bluewake_card_state_loaded_test ../../tests/card_state_loaded_test.c)
-target_link_libraries(bluewake_card_state_loaded_test PRIVATE gxruntime)
-target_include_directories(bluewake_card_state_loaded_test PRIVATE
-    ${GXRUNTIME_DIR}/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
-foreach(_case marker saved kept)
-    add_test(NAME bluewake_card_state_loaded_${_case}_test COMMAND bluewake_card_state_loaded_test ${_case})
-endforeach()
-
 add_executable(bluewake_edge_intercepts_test
     ../../tests/edge_intercepts_test.c
     src/edge_intercepts.c
@@ -594,6 +600,436 @@ target_include_directories(bluewake_pad_wire_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 add_test(NAME bluewake_pad_wire_test COMMAND bluewake_pad_wire_test)
+
+add_executable(bluewake_coop_protocol_test
+    ../../tests/coop_protocol_test.c
+    src/coop_protocol.c
+    src/coop_world_state.c
+    src/coop_save_progress.c)
+target_include_directories(bluewake_coop_protocol_test PRIVATE
+    ../../tests/fixtures/coop_protocol_toggle
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+# These C tests use assert() expressions to execute protocol operations. Keep
+# assertions enabled even when the surrounding application is built Release.
+if(MSVC)
+    target_compile_options(bluewake_coop_protocol_test PRIVATE /UNDEBUG)
+else()
+    target_compile_options(bluewake_coop_protocol_test PRIVATE -UNDEBUG)
+endif()
+if(WIN32)
+    target_link_options(bluewake_coop_protocol_test PRIVATE
+        "LINKER:/STACK:8388608")
+endif()
+add_test(NAME bluewake_coop_protocol_test COMMAND bluewake_coop_protocol_test)
+
+add_executable(bluewake_coop_late_join_canonical_progress_test
+    ../../tests/coop_late_join_canonical_progress_test.c
+    src/coop_protocol.c
+    src/coop_world_state.c
+    src/coop_save_progress.c)
+target_include_directories(bluewake_coop_late_join_canonical_progress_test PRIVATE
+    ../../tests/fixtures/coop_protocol_toggle
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(MSVC)
+    target_compile_options(bluewake_coop_late_join_canonical_progress_test PRIVATE /UNDEBUG)
+else()
+    target_compile_options(bluewake_coop_late_join_canonical_progress_test PRIVATE -UNDEBUG)
+endif()
+if(WIN32)
+    target_link_options(bluewake_coop_late_join_canonical_progress_test PRIVATE
+        "LINKER:/STACK:8388608")
+endif()
+add_test(NAME bluewake_coop_late_join_canonical_progress_test
+    COMMAND bluewake_coop_late_join_canonical_progress_test)
+
+add_executable(bluewake_coop_runtime_identity_index_test
+    ../../tests/coop_runtime_identity_index_test.c
+    src/coop_runtime_identity_index.c)
+target_include_directories(bluewake_coop_runtime_identity_index_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(MSVC)
+    target_compile_options(bluewake_coop_runtime_identity_index_test PRIVATE /UNDEBUG)
+else()
+    target_compile_options(bluewake_coop_runtime_identity_index_test PRIVATE -UNDEBUG)
+endif()
+add_test(NAME bluewake_coop_runtime_identity_index_test
+    COMMAND bluewake_coop_runtime_identity_index_test)
+
+add_executable(bluewake_coop_crab_effect_test
+    ../../tests/coop_crab_effect_test.c
+    src/coop_crab_effect.c)
+target_include_directories(bluewake_coop_crab_effect_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(MSVC)
+    target_compile_options(bluewake_coop_crab_effect_test PRIVATE /UNDEBUG)
+else()
+    target_compile_options(bluewake_coop_crab_effect_test PRIVATE -UNDEBUG)
+endif()
+add_test(NAME bluewake_coop_crab_effect_test
+    COMMAND bluewake_coop_crab_effect_test)
+
+add_executable(bluewake_coop_door_spends_test
+    ../../tests/coop_door_spends_test.c
+    src/coop_door_spends.c)
+target_include_directories(bluewake_coop_door_spends_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(MSVC)
+    target_compile_options(bluewake_coop_door_spends_test PRIVATE /UNDEBUG)
+else()
+    target_compile_options(bluewake_coop_door_spends_test PRIVATE -UNDEBUG)
+endif()
+add_test(NAME bluewake_coop_door_spends_test
+    COMMAND bluewake_coop_door_spends_test)
+
+add_executable(bluewake_coop_session_store_test
+    ../../tests/coop_session_store_test.c
+    src/coop_session_store.c
+    src/coop_actor_lifecycle.c
+    src/coop_save_progress.c
+    src/coop_world_state.c
+    src/coop_protocol.c
+    src/coop_enemy_death.c
+    src/coop_tbox_reward.c)
+target_sources(bluewake_coop_session_store_test PRIVATE
+    src/coop_pig_feed_txn.c)
+target_include_directories(bluewake_coop_session_store_test PRIVATE
+    ../../tests/fixtures/coop_progress_switch_table
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../config/coop
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(MSVC)
+    target_compile_options(bluewake_coop_session_store_test PRIVATE /UNDEBUG)
+else()
+    target_compile_options(bluewake_coop_session_store_test PRIVATE -UNDEBUG)
+endif()
+add_test(NAME bluewake_coop_session_store_test
+    COMMAND bluewake_coop_session_store_test)
+
+add_executable(bluewake_coop_pig_feed_txn_test
+    ../../tests/coop_pig_feed_txn_test.c
+    src/coop_pig_feed_txn.c
+    src/coop_protocol.c)
+target_include_directories(bluewake_coop_pig_feed_txn_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(MSVC)
+    target_compile_options(bluewake_coop_pig_feed_txn_test PRIVATE /UNDEBUG)
+else()
+    target_compile_options(bluewake_coop_pig_feed_txn_test PRIVATE -UNDEBUG)
+endif()
+add_test(NAME bluewake_coop_pig_feed_txn_test
+    COMMAND bluewake_coop_pig_feed_txn_test)
+
+add_executable(bluewake_coop_tbox_reward_test
+    ../../tests/coop_tbox_reward_test.c
+    src/coop_protocol.c
+    src/coop_world_state.c
+    src/coop_save_progress.c
+    src/coop_actor_lifecycle.c
+    src/coop_tbox_reward.c)
+target_include_directories(bluewake_coop_tbox_reward_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_tbox_reward_test
+    COMMAND bluewake_coop_tbox_reward_test)
+
+add_executable(bluewake_coop_tbox_outbox_test
+    ../../tests/coop_tbox_outbox_test.c
+    src/coop_tbox_outbox.c
+    src/coop_protocol.c
+    src/coop_actor_lifecycle.c
+    src/coop_actor_index.c
+    src/coop_actor_cache_index.c
+    src/coop_actor_birth.c
+    src/coop_actor_parent.c
+    src/coop_actor_transform.c
+    src/coop_actor_input.c
+    src/coop_actor_animation.c
+    src/coop_enemy_death.c
+    src/coop_crab_effect.c
+    src/coop_render_clone.c
+    src/coop_carry_binding.c
+    src/coop_ship_binding.c
+    src/coop_pending_key_receipts.c
+    src/coop_pickup_state.c
+    src/coop_world_state.c
+    src/coop_save_progress.c
+    src/coop_pig_feed_txn.c)
+target_include_directories(bluewake_coop_tbox_outbox_test PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/generated)
+add_test(NAME bluewake_coop_tbox_outbox_test
+    COMMAND bluewake_coop_tbox_outbox_test)
+
+add_executable(bluewake_coop_pending_key_receipts_test
+    ../../tests/coop_pending_key_receipts_test.c
+    src/coop_pending_key_receipts.c
+    src/coop_tbox_reward.c
+    src/coop_world_state.c
+    src/coop_protocol.c)
+target_include_directories(bluewake_coop_pending_key_receipts_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_pending_key_receipts_test
+    COMMAND bluewake_coop_pending_key_receipts_test)
+
+add_executable(bluewake_coop_input_events_test
+    ../../tests/coop_input_events_test.c
+    src/coop_input_events.c)
+target_include_directories(bluewake_coop_input_events_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_input_events_test
+    COMMAND bluewake_coop_input_events_test)
+
+add_executable(bluewake_coop_pickup_state_test
+    ../../tests/coop_pickup_state_test.c
+    src/coop_actor_index.c
+    src/coop_actor_lifecycle.c
+    src/coop_actor_transform.c
+    src/coop_pickup_state.c
+    src/coop_protocol.c)
+target_include_directories(bluewake_coop_pickup_state_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_pickup_state_test
+    COMMAND bluewake_coop_pickup_state_test)
+
+add_executable(bluewake_coop_pickup_selection_test
+    ../../tests/coop_pickup_selection_test.c
+    src/coop_pickup_state.c)
+target_include_directories(bluewake_coop_pickup_selection_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_pickup_selection_test
+    COMMAND bluewake_coop_pickup_selection_test)
+
+add_executable(bluewake_coop_world_pickup_receipt_test
+    ../../tests/coop_world_pickup_receipt_test.c
+    src/coop_protocol.c
+    src/coop_save_progress.c
+    src/coop_world_state.c)
+target_include_directories(bluewake_coop_world_pickup_receipt_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../config/coop
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(MSVC)
+    target_compile_options(bluewake_coop_world_pickup_receipt_test PRIVATE /UNDEBUG)
+else()
+    target_compile_options(bluewake_coop_world_pickup_receipt_test PRIVATE -UNDEBUG)
+endif()
+add_test(NAME bluewake_coop_world_pickup_receipt_test
+    COMMAND bluewake_coop_world_pickup_receipt_test)
+
+add_executable(bluewake_coop_save_progress_test
+    ../../tests/coop_save_progress_test.c
+    src/coop_actor_lifecycle.c
+    src/coop_save_progress.c)
+target_include_directories(bluewake_coop_save_progress_test PRIVATE
+    ../../tests/fixtures/coop_progress_switch_table
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_save_progress_test
+    COMMAND bluewake_coop_save_progress_test)
+
+add_executable(bluewake_coop_production_door_switch_test
+    ../../tests/coop_production_door_switch_test.c
+    src/coop_save_progress.c)
+target_include_directories(bluewake_coop_production_door_switch_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../config/coop
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_definitions(bluewake_coop_production_door_switch_test PRIVATE
+    BLUEWAKE_REQUIRE_COOP_SWITCH_MASK=1)
+if(MSVC)
+    target_compile_options(bluewake_coop_production_door_switch_test PRIVATE /UNDEBUG)
+else()
+    target_compile_options(bluewake_coop_production_door_switch_test PRIVATE -UNDEBUG)
+endif()
+add_test(NAME bluewake_coop_production_door_switch_test
+    COMMAND bluewake_coop_production_door_switch_test)
+
+add_executable(bluewake_coop_beedle_outbox_test
+    ../../tests/coop_beedle_outbox_test.c
+    src/coop_beedle_outbox.c)
+target_include_directories(bluewake_coop_beedle_outbox_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_beedle_outbox_test
+    COMMAND bluewake_coop_beedle_outbox_test)
+
+add_executable(bluewake_coop_actor_input_test
+    ../../tests/coop_actor_input_test.c
+    src/coop_actor_input.c)
+target_include_directories(bluewake_coop_actor_input_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(NOT WIN32)
+    target_link_libraries(bluewake_coop_actor_input_test PRIVATE m)
+endif()
+add_test(NAME bluewake_coop_actor_input_test
+    COMMAND bluewake_coop_actor_input_test)
+
+add_executable(bluewake_coop_carry_binding_test
+    ../../tests/coop_carry_binding_test.c
+    src/coop_carry_binding.c)
+target_include_directories(bluewake_coop_carry_binding_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_carry_binding_test
+    COMMAND bluewake_coop_carry_binding_test)
+
+add_executable(bluewake_coop_visual_refresh_cache_test
+    ../../tests/coop_visual_refresh_cache_test.c
+    src/coop_visual_refresh_cache.c)
+target_include_directories(bluewake_coop_visual_refresh_cache_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_visual_refresh_cache_test
+    COMMAND bluewake_coop_visual_refresh_cache_test)
+
+add_executable(bluewake_coop_placed_replica_index_test
+    ../../tests/coop_placed_replica_index_test.c
+    src/coop_placed_replica_index.c)
+target_include_directories(bluewake_coop_placed_replica_index_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(MSVC)
+    target_compile_options(bluewake_coop_placed_replica_index_test PRIVATE /UNDEBUG)
+else()
+    target_compile_options(bluewake_coop_placed_replica_index_test PRIVATE -UNDEBUG)
+endif()
+add_test(NAME bluewake_coop_placed_replica_index_test
+    COMMAND bluewake_coop_placed_replica_index_test)
+
+add_executable(bluewake_coop_ship_binding_test
+    ../../tests/coop_ship_binding_test.c
+    src/coop_ship_binding.c)
+target_include_directories(bluewake_coop_ship_binding_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_ship_binding_test
+    COMMAND bluewake_coop_ship_binding_test)
+
+add_executable(bluewake_coop_ship_visual_test
+    ../../tests/coop_ship_visual_test.c
+    src/coop_ship_visual.c)
+target_include_directories(bluewake_coop_ship_visual_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_ship_visual_test
+    COMMAND bluewake_coop_ship_visual_test)
+
+add_executable(bluewake_coop_render_clone_test
+    ../../tests/coop_render_clone_test.c
+    src/coop_render_clone.c)
+target_include_directories(bluewake_coop_render_clone_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_render_clone_test
+    COMMAND bluewake_coop_render_clone_test)
+
+add_executable(bluewake_coop_actor_index_test
+    ../../tests/coop_actor_index_test.c
+    src/coop_actor_index.c)
+target_include_directories(bluewake_coop_actor_index_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_actor_index_test
+    COMMAND bluewake_coop_actor_index_test)
+
+add_executable(bluewake_coop_actor_lifecycle_test
+    ../../tests/coop_actor_lifecycle_test.c
+    src/coop_actor_lifecycle.c
+    src/coop_protocol.c)
+target_include_directories(bluewake_coop_actor_lifecycle_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(WIN32)
+    target_link_options(bluewake_coop_actor_lifecycle_test PRIVATE
+        "LINKER:/STACK:8388608")
+endif()
+add_test(NAME bluewake_coop_actor_lifecycle_test
+    COMMAND bluewake_coop_actor_lifecycle_test)
+
+add_executable(bluewake_coop_actor_birth_test
+    ../../tests/coop_actor_birth_test.c
+    src/coop_actor_birth.c)
+target_include_directories(bluewake_coop_actor_birth_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_actor_birth_test
+    COMMAND bluewake_coop_actor_birth_test)
+
+add_executable(bluewake_coop_actor_parent_test
+    ../../tests/coop_actor_parent_test.c
+    src/coop_actor_parent.c)
+target_include_directories(bluewake_coop_actor_parent_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_actor_parent_test
+    COMMAND bluewake_coop_actor_parent_test)
+
+add_executable(bluewake_coop_actor_transform_test
+    ../../tests/coop_actor_transform_test.c
+    src/coop_actor_transform.c)
+target_include_directories(bluewake_coop_actor_transform_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_actor_transform_test
+    COMMAND bluewake_coop_actor_transform_test)
+
+add_executable(bluewake_coop_actor_animation_test
+    ../../tests/coop_actor_animation_test.c
+    src/coop_actor_animation.c
+    src/coop_protocol.c)
+target_include_directories(bluewake_coop_actor_animation_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_actor_animation_test
+    COMMAND bluewake_coop_actor_animation_test)
+
+add_executable(bluewake_coop_enemy_replica_pipeline_test
+    ../../tests/coop_enemy_replica_pipeline_test.c
+    src/coop_actor_animation.c
+    src/coop_actor_birth.c
+    src/coop_actor_lifecycle.c
+    src/coop_actor_transform.c
+    src/coop_protocol.c)
+target_include_directories(bluewake_coop_enemy_replica_pipeline_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_enemy_replica_pipeline_test
+    COMMAND bluewake_coop_enemy_replica_pipeline_test)
+
+add_executable(bluewake_coop_enemy_death_test
+    ../../tests/coop_enemy_death_test.c
+    src/coop_protocol.c
+    src/coop_enemy_death.c)
+target_include_directories(bluewake_coop_enemy_death_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME bluewake_coop_enemy_death_test
+    COMMAND bluewake_coop_enemy_death_test)
+
+add_executable(bluewake_coop_identity_test
+    ../../tests/coop_identity_test.cpp
+    src/coop_identity.cpp
+    src/wwhd/sha256.cpp)
+target_include_directories(bluewake_coop_identity_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_features(bluewake_coop_identity_test PRIVATE cxx_std_17)
+if(MSVC OR CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    # sha256.cpp reports invalid identity data and cancellation through C++
+    # exceptions. clang-cl disables them unless this target opts in explicitly.
+    target_compile_options(bluewake_coop_identity_test PRIVATE /EHsc)
+endif()
+if(WIN32)
+    target_link_libraries(bluewake_coop_identity_test PRIVATE bcrypt)
+endif()
+add_test(NAME bluewake_coop_identity_test COMMAND bluewake_coop_identity_test)
+
+# These source-level regressions cover integration boundaries that do not
+# need a built game executable. Keep them in CTest when Python is available,
+# while leaving Python optional for normal builds.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME bluewake_card_set_power_bracelet_test
+        COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/card_set_power_bracelet_test.py)
+    foreach(_source_test IN ITEMS
+            coop_actor_parent_retry_source_test
+            coop_carried_room_release_test
+            coop_carry_auto_interact_source_test
+            coop_carry_live_link_identity_source_test
+            coop_local_carry_unwind_source_test
+            coop_item_carrier_capture_test
+            coop_carry_draw_probe_source_test
+            coop_trace_carry_scope_test
+            coop_remote_link_draw_identity_source_test
+            coop_link_readiness_trace_test
+            coop_boat_sea_scope_test
+            coop_darknut_animation_source_test
+            coop_runtime_rupee_client_probe_source_test
+            coop_wildlife_snapshot_test)
+        add_test(NAME bluewake_${_source_test}
+            COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/${_source_test}.py)
+    endforeach()
+endif()
 
 add_executable(bluewake_rel_scratch_allocator_test
     ../../tests/rel_scratch_allocator_test.c

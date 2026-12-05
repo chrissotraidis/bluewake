@@ -233,6 +233,7 @@ static void bluewake_native_entries_enable(void)
         fprintf(stderr, "[native-entries] certified native entries enabled\n");
     }
 }
+
 #endif
 
 #if defined(BLUEWAKE_NATIVE_SET4)

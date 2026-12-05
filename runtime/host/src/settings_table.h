@@ -144,12 +144,6 @@ inline constexpr Setting kSettings[] = {
      .control = Control::Chooser, .needs = "BLUEWAKE_HD_SUN_SHADOWS", .pane = "Wind Waker HD look settings"},
     {.key = "DOL_AURORA_SHOW_FPS", .old_windows = "show_fps", .kind = Kind::Bool,
      .label = "Show the frame rate   (F9)", .control = Control::Switch},
-    {.key = "BLUEWAKE_PERF_OVERLAY", .kind = Kind::Choice, .fallback = "off", .label = "Performance panel",
-     .control = Control::Chooser,
-     .note = "Off, the frame rate alone. Full adds a panel in the corner: the frame times and a graph of them, the "
-             "machine's CPU, memory and graphics card load, temperatures, power and clocks, and how the picture is "
-             "scaled. F9 cycles all three.",
-     .needs = "DOL_AURORA_SHOW_FPS"},
     {.key = "DOL_AURORA_ASPECT_FIT", .old_windows = "keep_aspect", .kind = Kind::Bool, .on = Os::Windows,
      .label = "Keep the picture's shape (black bars rather than stretching)", .control = Control::Custom,
      .next_launch = Os::All},
@@ -309,42 +303,6 @@ inline constexpr Setting kSettings[] = {
     {.key = "BLUEWAKE_DSP_MODE", .old_windows = "lle_audio", .kind = Kind::Choice, .fallback = "hle",
      .tab = Tab::Config, .control = Control::Custom, .group = "Sound", .next_launch = Os::All,
      .fill = Os::All},
-    // Performance: the options that trade nothing visible, or very little, for
-    // speed, together. Efficient soft effects first (off by default, opt-in).
-    // RecompCore #49's soft-effects buffer (aurora_set_efficient_effects), applied live.
-    {.key = "DOL_AURORA_EFFICIENT_EFFECTS", .kind = Kind::Bool, .label = "Efficient soft effects",
-     .tab = Tab::Config, .control = Control::Switch,
-     .note = "Experimental. Draws soft see-through effects, such as haze, smoke, fog and clouds, at lower resolution and blends them in once. Much faster at high render resolutions, slightly softer effects. Off by default; measured on a Steam Deck, not yet on Windows or a Mac.",
-     .group = "Performance"},
-    // The game's GX commands handed to the renderer a run of bytes at a time
-    // rather than one host call per value (gather_pipe_bridge.h). On everywhere:
-    // measured on Linux (Steam Deck, +1.7% in Outset, #531); Mac builds with the
-    // combined optimizations already batched; Windows pending its measurement.
-    {.key = "BLUEWAKE_GATHER_PIPE_BATCH", .kind = Kind::Bool, .on = Os::All,
-     .label = "Batch the game's graphics commands", .tab = Tab::Config, .control = Control::Switch,
-     .note = "Hands the game's graphics commands to the renderer in runs instead of one at a time. "
-             "Takes effect when BlueWake starts again.",
-     .next_launch = Os::All},
-    // The direct-call gate (#552): one host word read inline before a direct
-    // call between translated chunks, instead of a call into the check. On by
-    // default on Windows, Linux and the Mac, where it was measured (+12% on
-    // Windows and Linux desktops, +5.5% on a Steam Deck, +12.9% on an M3 Max,
-    // exact); main.c reads an unset value the same way. Read when the module is set up.
-    {.key = "BLUEWAKE_DIRECT_GATE", .kind = Kind::Bool, .on = Os::Windows | Os::Linux | Os::Mac,
-     .label = "Faster calls inside the game's code", .tab = Tab::Config, .control = Control::Switch,
-     .note = "Checks, without a call, whether the game's code can call its next function "
-             "directly. The game plays the same either way; turn it off if you suspect it. Takes "
-             "effect when BlueWake starts again.",
-     .next_launch = Os::All},
-    // The game module's code on 2 MB pages (#554, module_hugepages.h), copied
-    // right after the module loads. Opt-in: measured +4.5% on a Steam Deck,
-    // exact; costs about 370 MB of memory. The host does it on Linux only.
-    {.key = "BLUEWAKE_MODULE_HUGEPAGES", .kind = Kind::Bool,
-     .label = "Game code on large memory pages", .tab = Tab::Config, .control = Control::Switch,
-     .note = "Experimental. Keeps the game's code on 2 MB memory pages so the processor finds it "
-             "faster. Uses about 370 MB more memory. Linux only (elsewhere it does nothing). Off by "
-             "default; measured on a Steam Deck. Takes effect when BlueWake starts again.",
-     .next_launch = Os::All},
     // The game waits while the menu is open, or runs on with its input kept from
     // it. Off on Windows until a paused game, and the picture behind the menu,
     // are checked there.
