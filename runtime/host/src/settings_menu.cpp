@@ -315,10 +315,9 @@ extern "C" bool bluewake_settings_menu_event(const void* sdl_event) {
         }
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-        if (event->gbutton.button == SDL_GAMEPAD_BUTTON_BACK) {
-            toggle_menu();
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
+        if (bw_desktop::back_button_event(event))
             return true;
-        }
         break;
     default:
         break;
