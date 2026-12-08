@@ -149,3 +149,28 @@ updating the family inventory is caught).
 
 Clear of further in-scope siblings. Captured from a
 sweep on 2026-12-04.
+
+### Update 2026-12-05 — safe-pattern drift pins
+
+`tests/coop_runtime_host_partial_write_entry_sentinels_test.py`
+pins the entry-sentinel anchors this doc leans on (so a
+refactor that strips them trips the suite instead of
+drifting the doc). Current anchors:
+
+- `coop_tbox_reward.c` `bluewake_coop_tbox_reward_complete`
+  — entry `memset(receipt_out, 0, sizeof(*receipt_out));`.
+- `coop_world_state.c` `bluewake_coop_world_state_note_door_spend`
+  — `*refund_out = false;`.
+- `coop_actor_parent.c` revision-bucket helper
+  — `*bucket_out = UINT16_MAX;` precedes the UINT16_MAX bail.
+- `coop_actor_lifecycle.c` — `*actor_id_out = 0u;` presence
+  (count pin, ≥ 6 sites) and revision-bucket helper's
+  `*empty_bucket_out = UINT16_MAX;`.
+- `coop_client.c` join-helper
+  — `*socket_out = BW_INVALID_SOCKET;`.
+
+A new family-index test
+(`tests/coop_partial_write_family_index_test.py`) also
+pairs every `docs/status/*PARTIAL_WRITE*.md` with its
+drift-pin test so a future bank without a pin (or a pin
+without a doc) fails loudly at CI time.

@@ -38,27 +38,27 @@ except Exception:
 # 4 banked direct sites (world-event submit) + 10 wrapper discards found
 # on 2026-12-04. Each entry is (line_number, expected_substring).
 _DIRECT_SITES = [
-    (25363, "(void)bluewake_coop_client_submit_world_event(&event);"),
-    (25517, "(void)bluewake_coop_client_submit_world_event(&event);"),
-    (25975, "(void)bluewake_coop_client_submit_world_event(&event);"),
-    (30918, "(void)bluewake_coop_client_submit_world_event(&result);"),
+    (25426, "(void)bluewake_coop_client_submit_world_event(&event);"),
+    (25580, "(void)bluewake_coop_client_submit_world_event(&event);"),
+    (26038, "(void)bluewake_coop_client_submit_world_event(&event);"),
+    (30981, "(void)bluewake_coop_client_submit_world_event(&result);"),
 ]
 
 _WRAPPER_SITES = [
     # host_coop_pickup_submit_reservation call sites
-    (24650, "(void)host_coop_pickup_submit_reservation(txn);"),
-    (24765, "(void)host_coop_pickup_submit_reservation(txn);"),
-    (24945, "(void)host_coop_pickup_submit_reservation(txn);"),
-    (25037, "(void)host_coop_pickup_submit_reservation(txn);"),
+    (24713, "(void)host_coop_pickup_submit_reservation(txn);"),
+    (24828, "(void)host_coop_pickup_submit_reservation(txn);"),
+    (25008, "(void)host_coop_pickup_submit_reservation(txn);"),
+    (25100, "(void)host_coop_pickup_submit_reservation(txn);"),
     # host_coop_pickup_submit_final_claim call sites
-    (24652, "(void)host_coop_pickup_submit_final_claim(txn, canonical);"),
-    (24809, "(void)host_coop_pickup_submit_final_claim(txn, reservation);"),
-    (25039, "(void)host_coop_pickup_submit_final_claim(txn, canonical);"),
-    (26183, "(void)host_coop_pickup_submit_final_claim(match, reservation);"),
+    (24715, "(void)host_coop_pickup_submit_final_claim(txn, canonical);"),
+    (24872, "(void)host_coop_pickup_submit_final_claim(txn, reservation);"),
+    (25102, "(void)host_coop_pickup_submit_final_claim(txn, canonical);"),
+    (26246, "(void)host_coop_pickup_submit_final_claim(match, reservation);"),
     # bluewake_coop_client_finish_bomb call site
-    (27043, "(void)bluewake_coop_client_finish_bomb("),
+    (27106, "(void)bluewake_coop_client_finish_bomb("),
     # host_coop_submit_transient_switch call site
-    (28855, "(void)host_coop_submit_transient_switch(cpu, false);"),
+    (28918, "(void)host_coop_submit_transient_switch(cpu, false);"),
 ]
 
 

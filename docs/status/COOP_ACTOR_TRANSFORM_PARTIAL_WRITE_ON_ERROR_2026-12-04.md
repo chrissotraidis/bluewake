@@ -144,3 +144,28 @@ over all axes/joints before any output is touched.
 Root cause confirmed from fork audit on 2026-12-04. Ships
 in BlueWake tree
 (`runtime/host/src/coop_actor_transform.c`).
+
+### Update 2026-12-05
+
+- `bluewake_coop_actor_attachment_compose` — **fixed**. The
+  axis loop now writes into a local `uint32_t staged[3]`
+  and commits to `world_position_bits_out[0..2]` only after
+  every `coop_actor_float_bits_finite(staged[axis])` check
+  has succeeded. `AttachmentComposeStagedFixContractTest`
+  pins the ordering: last finite check precedes the first
+  output store, so a future refactor cannot interleave them
+  back without tripping the regression.
+- `bluewake_coop_pose_spawn_offset` — **still open**. The
+  joint-loop writes `offset_pose_out->matrices[joint][…]`
+  before the finite check and keeps the `*offset_pose_out =
+  *pose;` prelude; a NaN at joint *N* still leaves joints
+  0..N partially written. Suggested fix in "Suggested shape"
+  above: stage a `uint32_t staged[BLUEWAKE_COOP_MAX_JOINTS][2]`
+  (x_bits, z_bits) buffer, validate every entry, then commit
+  via `*offset_pose_out = *pose;` plus a second commit loop.
+- Pin plumbing — `tests/coop_actor_transform_partial_write_on_error_test.py`
+  now carries per-helper `_POSE_FIX_APPLIED` and
+  `_COMPOSE_FIX_APPLIED` flags. The earlier single
+  `_FIX_APPLIED` flag was `True` as soon as compose landed,
+  which silently skipped the pose drift tests even though
+  pose still has the bug. The split surfaces it.

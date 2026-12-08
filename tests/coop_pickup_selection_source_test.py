@@ -35,11 +35,14 @@ class CoopPickupSelectionSourceTest(unittest.TestCase):
         start = source.index("static u32 host_coop_item_pickup_begin(CPUState* cpu) {")
         end = source.index("static bool host_coop_is_rupee_item", start)
         pickup = source[start:end]
-        actor_guard = pickup.index("if (!actor_valid)\n        return cpu->lr;")
+        actor_guard = pickup.index("if (!actor_valid) {")
         carry_gate = pickup.index(
             "if (host_coop_item_is_physical_carry_prop(cpu, actor))"
         )
-        identity = pickup.index("host_coop_item_world_identity(")
+        # The first identity call only looks up a pending grant; the reservation
+        # path's identity call is the one that must follow the carry and
+        # snapshot gates.
+        identity = pickup.index("if (!host_coop_item_world_identity(")
         reservation = pickup.index("host_coop_pickup_submit_reservation(txn)")
         self.assertLess(actor_guard, carry_gate)
         self.assertLess(carry_gate, identity)

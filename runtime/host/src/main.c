@@ -24504,6 +24504,26 @@ static bool host_coop_item_snapshot_is_shareable_reward(
         snapshot, item_number, runtime_reward_supported);
 }
 
+static void host_coop_trace_pickup_reject(const char* reason, u32 actor,
+                                          const BlueWakeCoopActorSnapshot* snapshot,
+                                          u8 live_item_number) {
+    static unsigned reject_reports;
+    if (!g_coop_actor_trace_enabled || reject_reports >= 200u)
+        return;
+    ++reject_reports;
+    fprintf(stderr,
+            "[coop-pickup-reject] reason=%s actor=0x%08X live-item=%u "
+            "snapshot=%u active=%u runtime-created=%u carrier=%u carry-prop=%u "
+            "profile=0x%04X\n",
+            reason, actor, (unsigned)live_item_number,
+            snapshot != NULL ? 1u : 0u,
+            snapshot != NULL ? (unsigned)snapshot->active : 0u,
+            snapshot != NULL ? (unsigned)snapshot->runtime_created : 0u,
+            snapshot != NULL ? (unsigned)snapshot->carrier_player : 0u,
+            snapshot != NULL ? (unsigned)snapshot->carry_prop : 0u,
+            snapshot != NULL ? (unsigned)snapshot->profile_name : 0u);
+}
+
 static u32 host_coop_item_pickup_begin(CPUState* cpu) {
     if (cpu == NULL)
         return 0u;
@@ -24545,19 +24565,27 @@ static u32 host_coop_item_pickup_begin(CPUState* cpu) {
     // Validate the complete item fields used below before carry classification
     // or the set-ID sentinel read; neither helper can safely inspect a partial
     // guest actor allocation.
-    if (!actor_valid)
+    if (!actor_valid) {
+        host_coop_trace_pickup_reject("actor-invalid", actor, NULL, UINT8_MAX);
         return cpu->lr;
+    }
     // Only the connected player client can originate a pickup. The headless
     // simulator mirrors world actors but must not award player inventory.
-    if (g_coop_simulator_mode || !bluewake_coop_client_connected())
+    if (g_coop_simulator_mode || !bluewake_coop_client_connected()) {
+        host_coop_trace_pickup_reject("not-connected-client", actor, NULL,
+                                      UINT8_MAX);
         return cpu->lr;
+    }
     // Carryable ITEMs use retail Link grab/throw logic, not itemGetExecute's
     // collectible reward path. Intercepting a rock here can replay pickup
     // rewards and disturb Link's camera/held-actor state. The predicate checks
     // both this actor's live carry bits and its authenticated carry snapshot,
     // covering the first frame before the snapshot catches up and release.
-    if (host_coop_item_is_physical_carry_prop(cpu, actor))
+    if (host_coop_item_is_physical_carry_prop(cpu, actor)) {
+        host_coop_trace_pickup_reject("physical-carry-prop", actor, NULL,
+                                      UINT8_MAX);
         return cpu->lr;
+    }
     // Authored pickups and authenticated runtime drops with exact save
     // receipts participate in the shared reservation protocol. Physical
     // carry props were excluded above, so this cannot route a rock through
@@ -24567,12 +24595,33 @@ static u32 host_coop_item_pickup_begin(CPUState* cpu) {
     const u8 live_item_number = host_coop_guest_address(
             cpu, actor + 0x63Au, 1u)
         ? mem_read8(cpu, actor + 0x63Au) : UINT8_MAX;
-    if ((pickup_snapshot != NULL &&
-         !host_coop_item_snapshot_is_shareable_reward(
-             pickup_snapshot, live_item_number)) ||
-        (pickup_snapshot == NULL &&
-         mem_read16(cpu, actor + 0x1BCu) == UINT16_MAX))
+    // Once the reservation is requested the replica goes inactive while the
+    // server's claim is in flight. Let that pending pickup reach its grant.
+    uint8_t pending_stage[BLUEWAKE_COOP_STAGE_NAME_SIZE];
+    int8_t pending_room = 0;
+    uint8_t pending_item = 0u;
+    uint64_t pending_entity = 0u;
+    const BlueWakeCoopPickupTxn* pending_txn = NULL;
+    if (host_coop_item_world_identity(cpu, actor, pending_stage, &pending_room,
+                                      &pending_item, &pending_entity))
+        pending_txn = host_coop_pickup_txn(pending_entity, pending_stage,
+                                           pending_room, false);
+    const bool awaiting_grant = pending_txn != NULL &&
+        pending_txn->reservation_requested &&
+        pending_txn->phase == BLUEWAKE_COOP_PICKUP_PHASE_WAITING;
+    if (!awaiting_grant && pickup_snapshot != NULL &&
+        !host_coop_item_snapshot_is_shareable_reward(
+            pickup_snapshot, live_item_number)) {
+        host_coop_trace_pickup_reject("snapshot-not-shareable", actor,
+                                      pickup_snapshot, live_item_number);
         return cpu->lr;
+    }
+    if (pickup_snapshot == NULL &&
+        mem_read16(cpu, actor + 0x1BCu) == UINT16_MAX) {
+        host_coop_trace_pickup_reject("no-snapshot-no-set-id", actor, NULL,
+                                      live_item_number);
+        return cpu->lr;
+    }
     uint8_t stage[BLUEWAKE_COOP_STAGE_NAME_SIZE];
     int8_t room;
     uint8_t item_number;
@@ -43338,56 +43387,6 @@ typedef struct HostStateHeader {
     u32 aurora;
     char game_id[8];
 } HostStateHeader;
-
-// Whether saving was off (card_runtime.c) where a state was taken: set as it is
-// saved (host_state_fields_update), and after a load it turns saving off in
-// this run too. A load never turns it back on.
-static bool g_state_saving_off;
-
-static void host_state_fields_update(void) { g_state_saving_off = bluewake_card_runtime_writes_refused(); }
-
-// A state's game is in memory (MEM1, ARAM and the REL data), before its
-// HOSTVARS: what each feature keeps of the game outside it is put right or
-// forgotten. The rule: this session's settings win. Every mod, game option
-// and HD look setting, and what it writes into the game, follows what the
-// player has set now, not what was set when the state was taken. Only facts
-// about that game travel with the state (HOSTVARS): whether a file is going
-// and the stage select's way back, and whether saving was off (a load can
-// turn it off, never on). Those are restored after this and win; for a state
-// from before they were saved, what is read here from the game stays.
-//
-// BLUEWAKE_STATE_REAPPLY=0 (the benchmarks set it) leaves the state's game as
-// it was saved instead: no mod or option values, sprint speed, instant text or
-// HD sky are put to this session's, so guest checkpoints from one state agree
-// byte for byte between runs and builds whatever their settings. The facts
-// above still follow the state; of them, only saving off writes the game's
-// memory (the no-card messages reworded, which a state from such a session
-// already holds).
-static bool host_state_reapply(void) {
-    static int reapply = -1;
-    if (reapply < 0) {
-        const char* value = getenv("BLUEWAKE_STATE_REAPPLY");
-        reapply = !(value != NULL && value[0] == '0');
-        if (!reapply)
-            fprintf(stderr, "[state] BLUEWAKE_STATE_REAPPLY=0: a loaded state's game keeps the settings it was "
-                            "saved with\n");
-    }
-    return reapply != 0;
-}
-
-static void host_features_state_loaded(CPUState* cpu) {
-    const bool reapply = host_state_reapply();
-    if (reapply)
-        host_boot_writes_state_loaded(cpu);
-    bluewake_card_runtime_state_loaded(cpu, false);
-    bluewake_stage_select_state_loaded(cpu);
-    bluewake_game_options_state_loaded(reapply);
-    bluewake_hd_look_state_loaded(reapply);
-    bluewake_sprint_state_loaded(cpu, reapply);
-    bluewake_mouse_camera_state_loaded();
-    bluewake_climb_state_loaded();
-    bluewake_letterbox_state_loaded();
-}
 
 #define HS_FIELD(x) {#x, (void*)&(x), (uint32_t)sizeof(x)}
 static const BwStateField k_host_state_fields[] = {

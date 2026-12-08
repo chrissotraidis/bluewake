@@ -83,7 +83,7 @@ class CoopSwitchHookTests(unittest.TestCase):
             capture_output=True,
             text=True,
         ).stdout
-        self.assertIn("0x8005DCEC 17 hook 0x33", generated_sites)
+        self.assertIn("0x8005DCEC 19 hook 0x33", generated_sites)
         self.assertIn("BLUEWAKE_COOP_WORLD_TRANSIENT_SWITCH = 7u", self.protocol)
         self.assertIn("BLUEWAKE_COOP_SWPUSH_PROFILE 0x001D", self.protocol)
         self.assertIn("host_coop_submit_transient_switch(cpu, true)", self.main)
@@ -111,7 +111,7 @@ class CoopSwitchHookTests(unittest.TestCase):
             capture_output=True,
             text=True,
         ).stdout
-        self.assertIn("0x8005E178 17 hook 0x35", generated_sites)
+        self.assertIn("0x8005E178 19 hook 0x35", generated_sites)
         start = self.main.index("if (hook_id == 53u) {")
         end = self.main.index("if (hook_id == 38u)", start)
         handler = self.main[start:end]
