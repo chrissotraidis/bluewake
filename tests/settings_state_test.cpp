@@ -150,4 +150,57 @@ int main() {
     assert(bw_stick_tap_update(&tap_started, 200, true, false, 30) == BW_STICK_TAP_HOLD);
     assert(bw_stick_tap_update(&tap_started, 230, false, false, 30) == BW_STICK_TAP_TIMED_OUT);
     assert(tap_started == 0);
+
+    // Direct right-stick camera manual-mode guard (#644): throwing a bomb
+    // (ForceLockOn, mode 2) or leaving dialogue can let a controller's right
+    // stick latch dCamera_c::m144 = 0, trapping the camera in manual mode 12
+    // where up/down zooms in and out.
+    bool ctrl_active = false;
+    // Initial idle state: neither controller nor keyboard active.
+    ctrl_active = bw_stick_track_controller_source(ctrl_active, 0.0, 0.0, 0.12, 0.05, false, false, 0, 0);
+    assert(!ctrl_active);
+    assert(!bw_stick_should_clear_manual_camera(true, ctrl_active, 0u));
+
+    // Bomb throw / dialogue exit: controller right stick tilted past dead zone
+    // marks controller active and clears a latched m144 = 0 flag.
+    ctrl_active = bw_stick_track_controller_source(ctrl_active, 0.0, 0.5, 0.12, 0.05, false, false, 0, -64);
+    assert(ctrl_active);
+    assert(bw_stick_should_clear_manual_camera(true, ctrl_active, 0u));
+    assert(!bw_stick_should_clear_manual_camera(true, ctrl_active, 1u));
+    // With direct right-stick camera turned off, manual mode stays untouched.
+    assert(!bw_stick_should_clear_manual_camera(false, ctrl_active, 0u));
+
+    // After the stick returns to rest, controller ownership persists through
+    // the transition back out of lock-on or dialogue.
+    ctrl_active = bw_stick_track_controller_source(ctrl_active, 0.0, 0.0, 0.12, 0.05, false, false, 0, 0);
+    assert(ctrl_active);
+    assert(bw_stick_should_clear_manual_camera(true, ctrl_active, 0u));
+
+    // Slight controller drift between stick_in_use and dead_zone does not drop
+    // controller ownership even if raw substick axes are non-zero.
+    ctrl_active = bw_stick_track_controller_source(ctrl_active, 0.08, 0.0, 0.12, 0.05, false, false, 10, 0);
+    assert(ctrl_active);
+
+    // Keyboard C-stick (T/F/G/H) while controller stick is truly at rest hands
+    // manual camera back to the keyboard.
+    ctrl_active = bw_stick_track_controller_source(ctrl_active, 0.0, 0.0, 0.12, 0.05, false, false, 0, -127);
+    assert(!ctrl_active);
+    assert(!bw_stick_should_clear_manual_camera(true, ctrl_active, 0u));
+
+    // R3 click or first-person exit pulse reclaims controller ownership.
+    ctrl_active = bw_stick_track_controller_source(ctrl_active, 0.0, 0.0, 0.12, 0.05, true, false, 0, 0);
+    assert(ctrl_active);
+    ctrl_active = false;
+    ctrl_active = bw_stick_track_controller_source(ctrl_active, 0.0, 0.0, 0.12, 0.05, false, true, 0, -127);
+    assert(ctrl_active);
+
+    // Interrupting an active R3 zoom gesture (entering dialogue or bomb throw)
+    // resets the zoom gesture cleanly so leaving dialogue cannot stick zooming.
+    gesture = {};
+    assert(bw_stick_zoom_update(&gesture, true, true, 0.0, 0.8, 0.12, &axis) == BW_STICK_ZOOM_ACTIVE);
+    assert(axis > 0.0 && gesture.zooming);
+    assert(bw_stick_zoom_update(&gesture, false, true, 0.0, 0.8, 0.12, &axis) == BW_STICK_ZOOM_IDLE);
+    assert(axis == 0.0 && !gesture.down && !gesture.zooming && !gesture.block_camera);
+    assert(bw_stick_zoom_update(&gesture, true, false, 0.0, 0.8, 0.12, &axis) == BW_STICK_ZOOM_IDLE);
+    assert(axis == 0.0 && !gesture.zooming);
 }

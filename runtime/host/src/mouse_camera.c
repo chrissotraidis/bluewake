@@ -57,6 +57,7 @@ enum {
     kViewEye = 0x50u,     // mViewCache.mEye
     kReady = 0x100u,      // m100, m101, m102: the mode's entry is done
     kMode = 0x13Cu,       // dCamera_c::mCurMode
+    kManualOff = 0x144u,  // dCamera_c::m144 (1 normal, 0 manual C-stick camera mode 12)
     kWaterHeight = 0x310u,  // mBG.m5C.m58 and m354: the heights the subject
     kGroundHeight = 0x354u, // camera keeps its eye 5 units above
     kFollowMinRadius = 0x398u, // mWork.follow.m398 / m39C: the follow
@@ -235,6 +236,7 @@ static SDL_JoystickID g_gyro_pad;       // the controller whose gyro is read (0:
 static Uint64 g_gyro_last;              // its last report's sensor time, nanoseconds
 static bool g_conducting; // the Wind Waker is out: its C-stick picks the notes (#156)
 static bool g_stick_click_down; // the stick's click, as last read
+static bool g_stick_controller_active; // controller right stick is driving C-stick (not keyboard T/F/G/H)
 static unsigned long long g_enter_from; // a released R3 tap holds C-stick up until first person takes it
 static unsigned long long g_exit_from; // retrace a click in first person started its push down
 static int g_subject_step;             // first person's push-down step (subjectCamera's m3C4), or -1
@@ -568,6 +570,7 @@ static void read_stick_settings(void) {
     if (!g_stick_on) {
         g_stick_owns = g_stick_aims = g_stick_zooms = g_stick_can_zoom = g_first_person = g_conducting = false;
         g_stick_boat_zoom = false;
+        g_stick_controller_active = false;
         g_stick_zoom_axis = 0.0;
         g_stick_zoom_gesture = (BwStickZoomGesture){0};
         g_enter_from = g_exit_from = 0;
@@ -759,6 +762,9 @@ void bluewake_mouse_camera_pad(DolPadState* pad) {
     double x, y, left_x, left_y;
     bool click;
     read_stick_left(&x, &y, &click, NULL, &left_x, &left_y);
+    g_stick_controller_active = bw_stick_track_controller_source(
+        g_stick_controller_active, x, y, kStickDeadZone, kStickInUse, click, g_enter_from != 0 || g_exit_from != 0,
+        pad->substick_x, pad->substick_y);
     const bool pressed = click && !g_stick_click_down;
     double zoom_axis = 0.0;
     const BwStickZoomAction zoom_action = bw_stick_zoom_update(
@@ -1257,6 +1263,14 @@ static void camera_frame(CPUState* cpu, u32 process) {
     // into 0x803C4C08 + 0x5CCC); the next proc's commonProcInit clears it.
     g_conducting = (mem_read32(cpu, kPlayerStatus1) & kStatus1Conduct) != 0u;
     g_subject_step = g_first_person ? (int)mem_read32(cpu, camera + kSubjectStep) : -1;
+    if (!g_first_person)
+        g_exit_from = 0;
+    if (bw_stick_should_clear_manual_camera(g_stick_on, g_stick_controller_active,
+                                            mem_read32(cpu, camera + kManualOff))) {
+        mem_write32(cpu, camera + kManualOff, 1u);
+        if (g_trace)
+            fprintf(stderr, "[stick] cleared manual camera latch (mode=%u)\n", mem_read32(cpu, camera + kMode));
+    }
     g_stick_owns = false;
     g_stick_can_zoom = false;
     boat_zoom_frame(cpu, style, !aiming && player_in_control(cpu));
@@ -1273,6 +1287,7 @@ static void camera_frame(CPUState* cpu, u32 process) {
         // view was up, drop what came in rather than let it pile up.
         g_held = false;
         g_zoom_live = 1.0;
+        g_stick_zoom_axis = 0.0;
         if (!g_aim_ran && mem_read8(cpu, camera + kReady) != 0u)
             g_sum_x = g_sum_y = g_wheel = 0.0;
         g_aim_ran = false;
@@ -1287,12 +1302,16 @@ static void camera_frame(CPUState* cpu, u32 process) {
         // A cutscene or a special camera keeps its own view.
         g_sum_x = g_sum_y = g_wheel = 0.0;
         g_held = false;
+        if (!g_stick_boat_zoom)
+            g_stick_zoom_axis = 0.0;
         return;
     }
     // The mouse's and the stick's view went in at bumpCheck (view_frame);
     // the stick is the camera's until the next draw says otherwise.
     g_stick_owns = g_stick_on;
     g_stick_can_zoom = g_stick_on && (engine == (u32)kEngineFollow || engine == (u32)kEngineFollow2);
+    if (!g_stick_can_zoom && !g_stick_boat_zoom)
+        g_stick_zoom_axis = 0.0;
 }
 
 // Sail on Z. The game keeps two copies of what X, Y and Z hold: the save's
@@ -1426,6 +1445,18 @@ void bluewake_mouse_camera_state_loaded(void) {
     g_aim_ran = false;
     g_aim_wait = 0;
     g_aim_yaw_rest = 0.0;
+    g_stick_zoom_axis = 0.0;
+    g_stick_zoom_gesture = (BwStickZoomGesture){0};
+    g_enter_from = 0;
+    g_exit_from = 0;
+    g_stick_owns = false;
+    g_stick_aims = false;
+    g_stick_zooms = false;
+    g_stick_can_zoom = false;
+    g_stick_boat_zoom = false;
+    g_first_person = false;
+    g_aiming = false;
+    g_stick_controller_active = false;
 }
 
 void bluewake_mouse_camera_retrace(void) {
