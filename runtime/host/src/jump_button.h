@@ -35,6 +35,8 @@ void bluewake_jump_button_retrace(void);
 void bluewake_jump_button_touch(bool down);
 // Reads BLUEWAKE_JUMP_BUTTON again (the options menu).
 void bluewake_jump_button_reload(void);
+// Sets the SDL scancode that triggers Jump (<= 0 disables the keyboard key).
+void bluewake_jump_button_set_key(int scancode);
 
 // At every dispatch boundary (the chassis edge service). While a press waits,
 // Link's next proc call decides it: if it enters his standing, idling or
