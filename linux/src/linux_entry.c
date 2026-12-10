@@ -149,17 +149,23 @@ static void resolve_dirs(void) {
     } else {
         snprintf(g_exe_dir, sizeof g_exe_dir, "./");
     }
-    // Player data: BLUEWAKE_DATA_DIR, else the user folder beside the
-    // executable with portable.txt (#64), else $XDG_DATA_HOME/BlueWake, else
-    // ~/.local/share/BlueWake.
+    // Player data: BLUEWAKE_DATA_DIR, else RECOMPLAUNCHER_DATA (when started
+    // under RecompLauncher, winning over portable.txt), else the user folder
+    // beside the executable with portable.txt (#64), else $XDG_DATA_HOME/BlueWake,
+    // else ~/.local/share/BlueWake.
     const char* override = getenv("BLUEWAKE_DATA_DIR");
+    const char* rl_data = getenv("RECOMPLAUNCHER_DATA");
     const char* data_home = getenv("XDG_DATA_HOME");
     const char* home = getenv("HOME");
     char portable[4096];
     snprintf(portable, sizeof portable, "%sportable.txt", g_exe_dir);
     char remembered_install[4096] = "";
+    int under_recomp_launcher = 0;
     if (override != NULL && override[0] != '\0') {
         snprintf(g_data_dir, sizeof g_data_dir, "%s/", override);
+    } else if (rl_data != NULL && rl_data[0] != '\0') {
+        snprintf(g_data_dir, sizeof g_data_dir, "%s/", rl_data);
+        under_recomp_launcher = 1;
     } else if (file_exists(portable)) {
         snprintf(g_data_dir, sizeof g_data_dir, "%suser/", g_exe_dir);
         g_portable = 1;
@@ -181,10 +187,17 @@ static void resolve_dirs(void) {
     char states[4096];
     snprintf(states, sizeof states, "%sstates", g_data_dir);
     mkdir(states, 0755);
-    // Portable mode keeps the settings file there too, instead of
-    // ~/.config/BlueWake/settings.ini (as Windows keeps it in the user folder).
-    if (g_portable)
+    // Portable mode and RecompLauncher keep settings inside the data folder
+    // instead of ~/.config/BlueWake/settings.ini (and caches in {data}/cache).
+    if (g_portable || under_recomp_launcher)
         bw_default_path("BLUEWAKE_SETTINGS", g_data_dir, "settings.ini");
+    if (under_recomp_launcher || (rl_data != NULL && rl_data[0] != '\0')) {
+        char cache[4096];
+        snprintf(cache, sizeof cache, "%scache", g_data_dir);
+        mkdir(cache, 0755);
+        bw_default("DOL_AURORA_CACHE_DIR", cache);
+        bw_default("BLUEWAKE_STATE_DIR", states);
+    }
 }
 
 // --- session log -----------------------------------------------------------
