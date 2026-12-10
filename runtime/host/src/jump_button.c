@@ -104,9 +104,14 @@ static bool g_pending;
 static bool g_enabled = true;
 static bool g_trace;
 static CPUState* g_cpu;
-static atomic_uint g_presses; // Space presses, from the event thread
+static atomic_uint g_presses; // Jump key presses, from the event thread
+static atomic_int g_jump_key = SDL_SCANCODE_SPACE;
 static atomic_bool g_touch_down;
 static bool g_touch_was_down;
+
+void bluewake_jump_button_set_key(int scancode) {
+    atomic_store_explicit(&g_jump_key, scancode, memory_order_relaxed);
+}
 
 void bluewake_jump_button_touch(bool down) {
     atomic_store_explicit(&g_touch_down, down, memory_order_relaxed);
@@ -225,7 +230,9 @@ bool bluewake_jump_button_enter(CPUState* cpu, u32 address) {
 
 void bluewake_jump_button_event(const void* sdl_event) {
     const SDL_Event* event = (const SDL_Event*)sdl_event;
-    if (event->type == SDL_EVENT_KEY_DOWN && !event->key.repeat && event->key.scancode == SDL_SCANCODE_SPACE)
+    const int key = atomic_load_explicit(&g_jump_key, memory_order_relaxed);
+    if (key > SDL_SCANCODE_UNKNOWN && event->type == SDL_EVENT_KEY_DOWN && !event->key.repeat &&
+        (int)event->key.scancode == key)
         atomic_fetch_add_explicit(&g_presses, 1u, memory_order_relaxed);
 }
 

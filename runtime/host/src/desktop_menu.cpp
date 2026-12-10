@@ -281,8 +281,8 @@ void apply_controller() {
     applied = true;
 }
 
-// The keyboard's keys for the GameCube buttons (input_remap.h), applied once
-// the pad's keyboard bindings exist and again whenever they change.
+// The keyboard's keys for every remappable control (input_remap.h), applied
+// once the pad's keyboard bindings exist and again whenever they change.
 void apply_key_map() {
     static bool applied = false;
     static std::string last;
@@ -290,16 +290,19 @@ void apply_key_map() {
     if (applied && text == last)
         return;
     BwKeyMap map;
-    bw_key_map_parse(text, &map);
+    BwKeyClearReason reasons[BW_KEY_COUNT];
+    bw_key_map_parse(text, &map, reasons);
+    bluewake_jump_button_set_key(map.scancode[BW_KEY_JUMP]);
+    bluewake_sprint_set_keys(map.scancode[BW_KEY_SPRINT], bw_key_map_sprint_alt(map));
     if (bw_apply_key_map(0, map)) {
         applied = true;
         last = text;
-        for (int i = 0; i < BW_KEY_BUTTONS; i++)
-            if (map.scancode[i] == PAD_KEY_INVALID)
-                std::fprintf(stderr, "[settings] BLUEWAKE_KEY_MAP: GameCube %s has no key, because its saved key "
-                                     "can't be used or another button has it; choose one in Controls > Keyboard "
-                                     "mapping\n",
-                             kBwKeyNames[i]);
+        for (int i = 0; i < BW_KEY_COUNT; i++)
+            if (reasons[i] == BW_KEY_BAD_RESERVED || reasons[i] == BW_KEY_BAD_DUPLICATE)
+                std::fprintf(stderr, "[settings] BLUEWAKE_KEY_MAP: %s has no key, because its saved key "
+                                     "%s; choose one in Controls > Keyboard mapping\n",
+                             kBwKeyLabels[i],
+                             reasons[i] == BW_KEY_BAD_RESERVED ? "is reserved" : "is already used by another control");
     }
 }
 
@@ -557,7 +560,8 @@ bool draw_custom(const bw_settings::Setting& s) {
     if (std::strcmp(s.key, "BLUEWAKE_KEY_MAP") == 0) {
         if (!bw_menu_pane(s.label))
             return true;
-        ImGui::TextWrapped("Choose the key for each GameCube button. Picking one that is already used swaps the two.");
+        ImGui::TextWrapped("Choose the key for any control. Esc, F1-F12, Alt and Cmd/Win stay reserved. Picking a "
+                           "key that is already used lets you swap or clear the other control.");
         BwKeyMap keys;
         bw_key_map_parse(env(s.key), &keys);
         if (bw_key_map_ui(&keys))

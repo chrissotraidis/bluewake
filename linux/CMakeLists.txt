@@ -346,6 +346,13 @@ if(BLUEWAKE_LINUX_REGRESSION_TESTS)
     target_include_directories(bluewake_settings_file_test PRIVATE ${GXRUNTIME_DIR}/graphics/aurora/include)
     add_test(NAME bluewake_settings_file_test COMMAND bluewake_settings_file_test)
 
+    add_executable(bluewake_input_remap_test ${BLUEWAKE_REPO_ROOT}/tests/input_remap_test.cpp)
+    target_compile_features(bluewake_input_remap_test PRIVATE cxx_std_20)
+    target_include_directories(bluewake_input_remap_test PRIVATE ${GXRUNTIME_DIR}/graphics/aurora/include)
+    target_link_libraries(bluewake_input_remap_test PRIVATE ${AURORA_SDL3_TARGET})
+    add_test(NAME bluewake_input_remap_test COMMAND bluewake_input_remap_test)
+    set_tests_properties(bluewake_input_remap_test PROPERTIES TIMEOUT 15)
+
     add_executable(bluewake_save_state_test ${BLUEWAKE_REPO_ROOT}/tests/save_state_test.c ${BLUEWAKE_HOST_SRC}/save_state.c)
     target_include_directories(bluewake_save_state_test PRIVATE ${BLUEWAKE_HOST_SRC})
     target_link_libraries(bluewake_save_state_test PRIVATE ZLIB::ZLIB)
