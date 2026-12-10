@@ -109,11 +109,15 @@ jobs:
                 build/appimage-ci/BlueWake-CI-Fixture-x86_64.AppImage 2.39
               build/appimage-ci/BlueWake-CI-Fixture-x86_64.AppImage --help
               test -s build/appimage-ci/BlueWake-CI-Fixture-x86_64.AppImage.zsync
-              # The stage select reads its English names beside the executable.
+              # The stage select reads its English names beside the executable,
+              # and RecompLauncher reads recomplauncher.json at the AppDir root.
               names=$(mktemp -d)
               (cd "$names" && /src/build/appimage-ci/BlueWake-CI-Fixture-x86_64.AppImage --appimage-extract \
                 "usr/bin/stage_select/*" >/dev/null)
+              (cd "$names" && /src/build/appimage-ci/BlueWake-CI-Fixture-x86_64.AppImage --appimage-extract \
+                "recomplauncher.json" >/dev/null)
               cmp "$names/squashfs-root/usr/bin/stage_select/names.tsv" config/stage_select/names.tsv
+              cmp "$names/squashfs-root/recomplauncher.json" recomplauncher.json
               rm -rf "$names"
             '
           # The synthetic module only proves that packaging and ABI checks work.

@@ -164,6 +164,11 @@ def stage_app(app, stage, version):
         shutil.copy2(app / "dsp" / name, stage / "dsp" / name)
     # The stage select's English names (F7), which the app finds beside itself (win_settings.cpp).
     shutil.copytree(app / "stage_select", stage / "stage_select")
+    # RecompLauncher manifest at the top of the zip, beside BlueWake.exe (#671).
+    rl_manifest = ROOT / "recomplauncher.json"
+    if not rl_manifest.is_file():
+        sys.exit(f"missing RecompLauncher manifest ({rl_manifest})")
+    shutil.copy2(rl_manifest, stage / "recomplauncher.json")
     licenses = stage / "licenses"
     licenses.mkdir()
     for name, source in REQUIRED_LICENSES.items():
