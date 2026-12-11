@@ -1,6 +1,6 @@
 # What we're doing
 
-The dated plan, and the five-step loop every session follows. Owner: Chris. Updated December 1, 2026. The ranked
+The dated plan, and the five-step loop every session follows. Owner: Chris. Updated December 11, 2026. The ranked
 backlog is [PRIORITIES.md](PRIORITIES.md), the speed strategy and its runbook are [PERFORMANCE.md](PERFORMANCE.md),
 and the standards everything is held to are in [DIRECTION.md](DIRECTION.md). The daily sections from October 11 to
 15, with every measurement, are kept in [status/GOAL_LOOP_2026-10-15.md](status/GOAL_LOOP_2026-10-15.md).
@@ -30,6 +30,25 @@ The full reasoning is in [PERFORMANCE.md](PERFORMANCE.md#the-plan). In short:
 | 1. Lean what we have, and catch up with Elliott | 0.7.0 and the next two weeks | Lean block copies (the default since 0.7.0), draw fusion, his faster loads and natives rounds 4, 5 and 7, his upload changes, hidden symbols, Smooth Motion pacing | Faster on the benchmark, and the game plays the same |
 | 2. Behavior, not cycles | 0.8 (weeks) | Lighter timing, natives that remove round trips, cached display lists | The benchmark, and plays the same |
 | 3. Follow the decompilation | Months | Natives compiled from its source, drawing at the GX/J3D API level, matched scenes ported | Each piece checked against the recompilation |
+
+## December 11: 0.14.0, build 16 frozen
+
+0.14.0 (build 16) is frozen on `main` (RecompCore `a91a816ad7`, `RecompCore#73`). Highlights since 0.13.0: the Wind
+Waker-styled desktop settings menu (#618), Mods › HUD & Dynamic HUD (#695, #675), render resolution up to 8x (#680,
+#544), opt-in art fixes for low-linked modules (#584, #545), full keyboard remapping with Swap/Clear (#686, #692,
+#683), controller Back+X/Y save-state hotkeys (#687, #357), the bomb/dialogue right-stick zoom-latch fix (#691, #644),
+texture pack load status across desktop/iOS/Android (#696, #336), F9 Windows GPU/APU & macOS IOKit performance counters
+(#697, #535), the Smooth Motion quit-crash fix (#685, #656), RecompLauncher packaging & `RECOMPLAUNCHER_DATA` (#694,
+#671), Linux SteamOS library shortcut (#626, #581), Android performance panel (#559) & HD texture importer (#347), and
+builder/packager fixes (#681, #684, #698, #699). The [release record](status/RELEASE_0.14.0.md) lists every change and
+check.
+
+| Next, in order | Evidence and scope | Done when |
+| --- | --- | --- |
+| Apple-side files and PadMint player check | [RELEASE_0.14.0.md](status/RELEASE_0.14.0.md), lines 3 to 5, on the Mac from the freeze commit | Draft `v0.14.0` holds build 16's IPA, source zip and `padmint.json`, all gated, and `player-check.sh` has passed |
+| Windows zip and Linux AppImage | [WINDOWS_BUILD_0.14.0.md](status/WINDOWS_BUILD_0.14.0.md), on Chris's PC from the freeze commit | Both uploaded to the `v0.14.0` draft and their results PR merged |
+| Gate desktop artifacts & publish | Mac release gate on Windows zip + AppImage, `SHA256SUMS`, Chris publishes | Tag `v0.14.0` published as `releases/latest`; README/guides PR merged; post-publish `player-check.sh` and issue replies done |
+| Next release (0.15.0): #677, #648, #342, #551 | #677 (Less input delay; Windows D3D12 verified Dec 11, needs author rebase); #648 (menu translations + `pt-br.txt`, needs rebase after #618); #342 (`RecompCore#39` cold-cache Picto Box); #551 (`GXSetDrawDone` overlap after `RecompCore#75`) | Rebased / decided, checked, then merged |
 
 ## December 1: 0.13.0 published
 
