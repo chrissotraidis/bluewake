@@ -201,7 +201,7 @@ game and move to turn the camera, Esc releases it.
 | --- | --- |
 | Settings | F1 or Esc after releasing the mouse |
 | HD look | F2 |
-| Save state / load the latest | F5 / F8 |
+| Save state / load the latest | F5 / F8, or hold Back on a controller and press X / Y |
 | Stage select | F7, once it's on in settings |
 | Frame rate | F9 |
 | Smooth Motion | F10 |

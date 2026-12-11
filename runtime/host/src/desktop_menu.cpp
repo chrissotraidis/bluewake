@@ -1588,6 +1588,49 @@ void toggle_fullscreen() {
     bluewake_status_post(on ? "Fullscreen on" : "Fullscreen off");
 }
 
+// Back opens the menu when it is let go by itself, and closes it when pressed
+// with the menu open. Held, with X it saves a state and with Y it loads the
+// latest, as F5 and F8 (#357). The X or Y is held from the game until it has
+// been let go, as the press that closes the menu is.
+bool back_button_event(const SDL_Event* event) {
+    static bool held = false, used = false;
+    const bool down = event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+    if (!down && event->type != SDL_EVENT_GAMEPAD_BUTTON_UP)
+        return false;
+    const auto button = static_cast<SDL_GamepadButton>(event->gbutton.button);
+    if (button == SDL_GAMEPAD_BUTTON_BACK) {
+        if (down && menu_open()) {
+            close_menu();
+        } else if (down) {
+            held = true;
+            used = false;
+        } else if (held) {
+            held = false;
+            if (!used)
+                open_menu();
+        }
+        return true;
+    }
+    if (!down || !held || menu_open())
+        return false;
+    // X and Y as printed on the controller (Square and Triangle on PlayStation),
+    // or the west and north buttons where SDL doesn't know the labels.
+    SDL_Gamepad* pad = SDL_GetGamepadFromID(event->gbutton.which);
+    const SDL_GamepadButtonLabel label =
+        pad != nullptr ? SDL_GetGamepadButtonLabel(pad, button) : SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN;
+    const bool unknown = label == SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN;
+    const bool x = label == SDL_GAMEPAD_BUTTON_LABEL_X || label == SDL_GAMEPAD_BUTTON_LABEL_SQUARE ||
+                   (unknown && button == SDL_GAMEPAD_BUTTON_WEST);
+    const bool y = label == SDL_GAMEPAD_BUTTON_LABEL_Y || label == SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE ||
+                   (unknown && button == SDL_GAMEPAD_BUTTON_NORTH);
+    if (!x && !y)
+        return false;
+    used = true;
+    bluewake_pad_hold_until_released();
+    bluewake_save_state_hotkey(y);
+    return true;
+}
+
 SDL_Window* game_window() {
     int count = 0;
     SDL_Window** windows = SDL_GetWindows(&count);

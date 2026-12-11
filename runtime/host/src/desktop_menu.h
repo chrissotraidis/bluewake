@@ -16,6 +16,7 @@
 #include "settings_table.h"
 
 struct SDL_Window;
+union SDL_Event;
 struct ImFont;
 
 namespace bw_desktop {
@@ -81,6 +82,9 @@ void toggle_hd_look();     // F2
 void toggle_fps();         // F9
 void toggle_smooth_motion(); // F10, at the rate last chosen
 void toggle_fullscreen();  // F11 or Alt+Enter, for this session
+// A controller's Back (Select, View or Minus) and the shortcuts held with it.
+// True: the event was Back's or a shortcut's, and is used up.
+bool back_button_event(const SDL_Event* event);
 SDL_Window* game_window();
 
 }  // namespace bw_desktop
