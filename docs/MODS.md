@@ -180,6 +180,9 @@ when it comes on or changes, and with the buttons; both upper corners in a fight
 locked on; the rupees and keys together when they are counted up or down, got or spent; the D-pad cross
 when the D-pad is pressed or the cross changes its layout. A corner fades in as the game fades its own
 (five frames), stays about three seconds after the last reason and fades out over about half a second.
+The three seconds count only while the game itself shows that corner, so after a fall and respawn, or a
+cutscene, the corner still gets its full three seconds once the game's HUD is back. Corners on screen
+together fade out together: a reason for one keeps every corner already showing up for as long.
 The minimap itself never fades. Paused, the game's HUD is left as it is.
 
 "In a fight" is the battle music's own test: each frame `dAttention_c::runSoundProc` finds the nearest

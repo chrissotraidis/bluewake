@@ -187,6 +187,7 @@ static struct {
     bool emitter_valid[HUD_EMITTER_COUNT];
     float level[HUD_GROUPS];
     u16 hold[HUD_GROUPS];
+    bool game_shows[HUD_GROUPS];  // the game drew the group itself (last frame's panes)
     u8 hp, max_hp, magic, keys, camera_icon;
     u16 rupees;
 } g_hud_state;
@@ -213,13 +214,15 @@ void bluewake_hud_reload(void) {
 }
 
 // One group's fade: in over 5 frames when shown for a reason, held 3 seconds,
-// out over 18; eased as the game eases its own HUD's fades (squared).
-static float hud_fade(u32 group, bool wanted) {
-    if (wanted)
-        g_hud_state.hold[group] = HUD_HOLD_FRAMES;
+// out over 18; eased as the game eases its own HUD's fades (squared). The 3
+// seconds count only while the game itself shows the group, so a reason that
+// comes while the game hides its HUD (a respawn after a fall, a cutscene)
+// still gets its full 3 seconds once the HUD is back.
+static float hud_fade(u32 group) {
     float level = g_hud_state.level[group];
     if (g_hud_state.hold[group] > 0u) {
-        --g_hud_state.hold[group];
+        if (g_hud_state.game_shows[group])
+            --g_hud_state.hold[group];
         level = level + kHudFadeIn > 1.0f ? 1.0f : level + kHudFadeIn;
     } else {
         level = level - kHudFadeOut < 0.0f ? 0.0f : level - kHudFadeOut;
@@ -277,12 +280,35 @@ static u32 hook_hud(CPUState* cpu) {
     g_hud_state.rupees = rupees;
     g_hud_state.keys = keys;
 
+    // What the game shows this frame, before any of it is scaled: the hearts'
+    // and magic's alpha, and the camera icon. The panes' groups are seen below.
+    g_hud_state.game_shows[HUD_UL] = f32_from_bits(mem_read32(cpu, meter + 0x2FBCu)) > 0.0f ||
+                                     f32_from_bits(mem_read32(cpu, meter + 0x2FC0u)) > 0.0f;
+    g_hud_state.game_shows[HUD_CAMERA] = camera_icon != 0u;
+
+    // Each group's reason starts its 3 seconds. Then every group on screen
+    // takes the longest hold among them, so what is shown fades out together;
+    // a group already gone comes back only for its own reason. A group the
+    // game hides, or one set to Hidden, neither gives nor takes a hold.
+    const bool wanted[HUD_GROUPS] = {fight || life, fight || item, wallet, dpad, camera};
+    const bool set_shown[HUD_GROUPS] = {!g_hud.corner[0], !g_hud.corner[1], !g_hud.corner[3], !g_hud.corner[2],
+                                        !g_hud.corner[1]};
+    bool on_screen[HUD_GROUPS];
+    u16 longest = 0u;
+    for (u32 group = 0; group < HUD_GROUPS; ++group) {
+        if (wanted[group])
+            g_hud_state.hold[group] = HUD_HOLD_FRAMES;
+        on_screen[group] = set_shown[group] && g_hud_state.game_shows[group] &&
+                           (wanted[group] || g_hud_state.level[group] > 0.0f);
+        if (on_screen[group] && g_hud_state.hold[group] > longest)
+            longest = g_hud_state.hold[group];
+    }
     float factor[HUD_GROUPS + 1];
-    factor[HUD_UL] = hud_fade(HUD_UL, fight || life);
-    factor[HUD_UR] = hud_fade(HUD_UR, fight || item);
-    factor[HUD_LR] = hud_fade(HUD_LR, wallet);
-    factor[HUD_CROSS] = hud_fade(HUD_CROSS, dpad);
-    factor[HUD_CAMERA] = hud_fade(HUD_CAMERA, camera);
+    for (u32 group = 0; group < HUD_GROUPS; ++group) {
+        if (on_screen[group])
+            g_hud_state.hold[group] = longest;
+        factor[group] = hud_fade(group);
+    }
     if (!g_hud.dynamic)
         factor[HUD_UL] = factor[HUD_UR] = factor[HUD_LR] = factor[HUD_CROSS] = factor[HUD_CAMERA] = 1.0f;
     if (factor[HUD_CAMERA] < factor[HUD_UR])  // shown with the buttons too
@@ -319,8 +345,10 @@ static u32 hook_hud(CPUState* cpu) {
     // The panes. A pane the game did not set again this frame still holds what
     // was written last frame: it is scaled from what the game set before.
     u32 slot = 0u;
+    bool shows[HUD_GROUPS + 1] = {false};
     for (u32 r = 0; r < sizeof kHudPanes / sizeof kHudPanes[0]; ++r) {
-        const float f = factor[kHudPanes[r].group];
+        const u32 group = kHudPanes[r].group;
+        const float f = factor[group];
         for (u32 offset = kHudPanes[r].first; offset < kHudPanes[r].end && slot < HUD_PANE_COUNT;
              offset += 0x38u, ++slot) {
             const u32 address = meter + offset + 0x35u;
@@ -334,8 +362,13 @@ static u32 hook_hud(CPUState* cpu) {
             g_hud_state.seen[slot] = game;
             g_hud_state.wrote[slot] = out;
             g_hud_state.valid[slot] = true;
+            shows[group] = shows[group] || game != 0u;
         }
     }
+    // The buttons, rupees and keys, and the cross: counted from next frame.
+    g_hud_state.game_shows[HUD_UR] = shows[HUD_UR];
+    g_hud_state.game_shows[HUD_LR] = shows[HUD_LR];
+    g_hud_state.game_shows[HUD_CROSS] = shows[HUD_CROSS];
     // The HUD's particles, which are emitters, not panes: the rupees' sparkle
     // and the item buttons' glows (light arrows, Forest Water). Each is scaled
     // by its emitter's global alpha (JPABaseEmitter::mGlobalPrmColor.a, +0x1FF),
