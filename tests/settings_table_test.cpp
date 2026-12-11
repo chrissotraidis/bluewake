@@ -42,7 +42,7 @@ static const char* const kFileOrder[] = {
     "BLUEWAKE_HAPTICS_TRIGGERS", "BLUEWAKE_DSP_MODE", "DOL_AURORA_EFFICIENT_EFFECTS", "BLUEWAKE_GATHER_PIPE_BATCH",
     "BLUEWAKE_DIRECT_GATE", "BLUEWAKE_MODULE_HUGEPAGES", "DOL_AURORA_CLOUD_NOISE_TEXTURE",
     "DOL_AURORA_AO_PACKED", "BLUEWAKE_PRESENT_MAILBOX", "BLUEWAKE_NO_GAMESCOPE_WSI",
-    "DOL_AURORA_GAME_DOF_FAST", "DOL_AURORA_EFFECT_MASK_FAST", "BLUEWAKE_ART_FIXES",
+    "DOL_AURORA_GAME_DOF_FAST", "DOL_AURORA_EFFECT_MASK_FAST", "BLUEWAKE_ART_FIXES", "BLUEWAKE_INPUT_REFRESH",
     "BLUEWAKE_MENU_PAUSES",
     "BLUEWAKE_MENU_TEXT_SIZE",
     "BLUEWAKE_MENU_CONTRAST", "BLUEWAKE_MENU_PLACE", "BLUEWAKE_MENU_SIZE", "BLUEWAKE_TEXTURE_PACK_FOLDER",
@@ -218,6 +218,12 @@ int main() {
            std::strcmp(art->group, "Fixes") == 0);
     for (const Os os : {Os::Windows, Os::Linux, Os::Mac})
         assert(!default_on(*art, os) && next_launch_on(*art, os));
+    // Then reading input right before the game's pad latch (main.c, #493), under a heading of its own: off by
+    // default, read when BlueWake starts, on every platform's menu.
+    const Setting* input_refresh = find("BLUEWAKE_INPUT_REFRESH");
+    assert(input_refresh != nullptr && input_refresh == art + 1 && input_refresh->tab == Tab::Config &&
+           input_refresh->group != nullptr && std::strcmp(input_refresh->group, "Input") == 0);
+    assert(!default_on(*input_refresh) && next_launch_on(*input_refresh));
     // The HUD's rows: every corner shown and Dynamic off, the game's own HUD;
     // taken at once, in the Mods tab under Better Wind Waker, whose site they use.
     const Setting* hud = find("BLUEWAKE_HUD_UPPER_LEFT");

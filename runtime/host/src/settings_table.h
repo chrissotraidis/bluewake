@@ -536,6 +536,16 @@ inline constexpr Setting kSettings[] = {
              "of noise. Off by default while it is tested. Needs a build with mods. Takes effect when "
              "BlueWake starts again.",
      .group = "Fixes", .next_launch = Os::All},
+    // Read the controller, keyboard, mouse buttons and gyro right before the game reads its
+    // pad (BLUEWAKE_INPUT_REFRESH, main.c and mouse_camera.c; input delay, #493): without it
+    // SDL's state is refreshed only when a frame is presented. Opt-in; read when BlueWake starts.
+    // Under a heading of its own, after the fixes' pane.
+    {.key = "BLUEWAKE_INPUT_REFRESH", .kind = Kind::Bool,
+     .label = "Read input just before the game does", .tab = Tab::Config, .control = Control::Switch,
+     .note = "Experimental. Reads the controller, the keyboard, mouse buttons and gyro aim right before the "
+             "game takes them, instead of when the last frame was shown, so a press can reach the game up to "
+             "a frame sooner. Off by default. Takes effect when BlueWake starts again.",
+     .group = "Input", .next_launch = Os::All},
     // The game waits while the menu is open, or runs on with its input kept from
     // it. Off on Windows until a paused game, and the picture behind the menu,
     // are checked there.
