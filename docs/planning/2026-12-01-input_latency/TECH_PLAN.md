@@ -163,7 +163,7 @@ runs.
 under sanitizers); `tests/early_events_peek_test.c` against SDL's real queue (applied once at the latch, left
 queued, skipped at the present, gyro filtered from other sensors, a full queue left to the present; the Windows
 host workflow, and the host CMake beside `mouse_motion_test`); `tests/settings_table_test.cpp` gains the new
-switch (after "Faster effects mask", off by default, read at start).
+switch (under its own "Input" heading after the art fixes, off by default, read at start).
 
 ## Step 3: settings, if the numbers support it
 
@@ -180,7 +180,9 @@ the maintainer decides otherwise.
   Mailbox.
 - Game speed unchanged (retraces a second), and the same pad bytes reach the game in a scripted route.
 - A slow-motion video on the Deck before and after.
-- Windows (Direct3D 12), where the largest gain is expected: by a tester with the log switch.
+- Windows (Direct3D 12), where the largest gain is expected: by a tester with the log switch. Done on
+  2026-12-11 (one tester, in [Progress](PROGRESS.md#log)): the age at the latch fell from a median of 17.18 ms
+  (p95 33.46) to 0.01 ms.
 
 ## Risks and open questions
 

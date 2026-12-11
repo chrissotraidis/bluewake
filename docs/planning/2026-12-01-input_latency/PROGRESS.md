@@ -80,3 +80,19 @@
   each retrace on Vulkan is throttled to once every 8 ms, and in demanding scenes retraces come in bursts as the
   game catches up, so latches in a burst read older state (the largest ages were after boot and a state load).
   Worth a heavy-scene run with the per-window ages beside `[perf]` rates. The test build stays on the Deck.
+- 2026-12-11: the first Windows result, posted on the PR by pdale-boop: RTX 5070 Ti, Direct3D 12, Windows 11
+  (build 26300), a 200 Hz display, windowed, FIFO, Smooth Motion on, an Xbox controller, this PR's head merged
+  onto `main` of December 1; one run of 1.5 to 2 minutes with the switch off, then one with it on. Age at the
+  latch, median / p95 / max: off 17.18 / 33.46 / 57.32 ms, on 0.01 / 0.01 / 0.19 ms. The "off" maximum leaves
+  out the first window after boot (1.0 s) and one where the game stood still for about 40 seconds while another
+  window had the focus. Latch to the 1st / 2nd / 3rd present after a press (median): off 16.76 / 50.16 / 83.65
+  ms, on 16.68 / 50.14 / 83.31 ms (unchanged, as on the Deck). 600 retraces every 10 seconds in both runs. The
+  tester: "It felt a little snappier." This is what the plan predicted for Direct3D 12: the state waits up to a
+  game frame (33 ms) for the next present, and the switch removes that wait.
+- 2026-12-11: the maintainer asked for a rebase onto `main` so the PR can go into 0.14.0. Rebased onto
+  `d9dd82208`. Three files conflicted: the Windows host workflow's test list, the settings table and its test.
+  `main` had put the art fixes' switch, under a "Fixes" heading, right after "Faster effects mask", where this
+  PR's switch sat, and its test pins that place. The owner chose to put "Read input just before the game does"
+  after the art fixes under a heading of its own, "Input"; `main`'s asserts are untouched and this PR's own
+  assert for the switch follows it there. `settings_table_test`, `settings_file_test`, `input_latency_test` and
+  `early_events_test` pass locally under the sanitizers.
