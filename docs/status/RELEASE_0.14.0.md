@@ -3,17 +3,14 @@
 The record for 0.14.0: what it contains, the exact artifacts, and every check with its status. Previous release:
 [0.13.0](RELEASE_0.13.0.md), December 1. Only Chris publishes.
 
-**Status, December 11, 2026:** frozen as **build 16** (the freeze pull request "Freeze 0.14.0, build 16"). Next: build,
-gate and upload the Apple-side files (`ios-unsigned.ipa`, `source.zip`, `padmint.json`) to the `v0.14.0` draft release,
-run PadMint's player check with the freeze checkout, then hand off to Chris's Windows PC
-([WINDOWS_BUILD_0.14.0.md](WINDOWS_BUILD_0.14.0.md)) for the Windows zip and Linux AppImage.
+**Status, December 11, 2026:** frozen as **build 16** (merge commit `e90ebaca3e116cffa70ce5fb9b1280998b260371` of #700, "Freeze 0.14.0, build 16"). The Apple-side files (`BlueWake-v0.14.0-ios-unsigned.ipa`, `BlueWake-v0.14.0-source.zip`, `BlueWake-v0.14.0-padmint.json`) are in the `v0.14.0` draft release and passed the release gate, PadMint's `audit` and its full `player-check.sh` (11,224 s, Apple Python 3.9.6, empty PadMint folder). Next: the Windows zip and the Linux AppImage on Chris's PC ([WINDOWS_BUILD_0.14.0.md](WINDOWS_BUILD_0.14.0.md)), then Mac release gate on both desktop files, `SHA256SUMS`, and Chris publishes.
 
 ## The release
 
 | | |
 | --- | --- |
 | Version | 0.14.0, build 16 (`version.json`) |
-| Release commit | Merge commit of "Freeze 0.14.0, build 16" (recorded once merged) |
+| Release commit | `e90ebaca3e116cffa70ce5fb9b1280998b260371`, the merge of the freeze pull request #700 |
 | RecompCore | `a91a816ad76cd02115311f56d551ac324c741a14`: RecompCore#73's head, on `bluewake-next` after RecompCore#70 (patch 0222: drop held presents before ImGui and RmlUi shut down, #656) |
 | Previous release | 0.13.0, December 1 (`c4167ab7`) |
 
@@ -21,11 +18,11 @@ run PadMint's player check with the freeze checkout, then hand off to Chris's Wi
 
 | Artifact | SHA-256 | Where it comes from | Content gate |
 | --- | --- | --- | --- |
-| `BlueWake-v0.14.0-ios-unsigned.ipa` | Pending (after freeze merge) | `build.sh --app-only` on the Mac from a clean checkout of the freeze commit | Pending |
-| `BlueWake-v0.14.0-source.zip` | Pending (after freeze merge) | `git archive --format=zip --prefix=bluewake-0.14.0/` of the freeze commit | Pending |
-| `BlueWake-v0.14.0-padmint.json` | Pending (after freeze merge) | `padmint.json` at the freeze commit (byte for byte 0.13.0's) | Pending |
-| `BlueWake-v0.14.0-windows-x64.zip` | Pending ([WINDOWS_BUILD_0.14.0.md](WINDOWS_BUILD_0.14.0.md)) | Chris's PC (CHRIS-MINI), clang 22, local training, from the freeze commit and his own disc | Pending |
-| `BlueWake-v0.14.0-linux-x86_64.AppImage` | Pending ([WINDOWS_BUILD_0.14.0.md](WINDOWS_BUILD_0.14.0.md)) | WSL with Docker on Chris's PC, the CI container (clang 22), from the freeze commit and the same disc | Pending |
+| `BlueWake-v0.14.0-ios-unsigned.ipa` | `a8db9332cc7bc4f667f948a55b9a1710bad0308241b8d4bd1f19c082c852962a` | `build.sh --app-only` on the Mac into a fresh build folder from a clean detached checkout of `e90ebaca` (765 build steps, Xcode 27.2, 1m21s); its provenance names `e90ebaca`, `source_modified: false`, `containsTranslatedGameCode: false`; RecompCore `a91a816ad7` | Pass (`check_public_assets.sh`); PadMint `audit` pass (0 address-named functions) |
+| `BlueWake-v0.14.0-source.zip` | `492f90a600e7aaa03029c07ea1d46b3c7e60e9d172fd6768a70246e5ec04eb31` | `git archive --format=zip --prefix=bluewake-0.14.0/` of `e90ebaca` (20 MB) | Pass (`check_public_assets.sh`); PadMint `audit` pass (11 address-named functions, as 0.12.0's and 0.13.0's) |
+| `BlueWake-v0.14.0-padmint.json` | `f9dcb0d04324e1fa94bb2e2aceb27f78c90f21e9cc6bff15711922275e7b5195` | `padmint.json` at `e90ebaca`, byte for byte 0.12.0's and 0.13.0's | Pass (`check_public_assets.sh`); PadMint `audit` pass (0 address-named functions) |
+| `BlueWake-v0.14.0-windows-x64.zip` | Pending ([WINDOWS_BUILD_0.14.0.md](WINDOWS_BUILD_0.14.0.md)) | Chris's PC (CHRIS-MINI), clang 22, local training, from `e90ebaca` and his own disc | Pending |
+| `BlueWake-v0.14.0-linux-x86_64.AppImage` | Pending ([WINDOWS_BUILD_0.14.0.md](WINDOWS_BUILD_0.14.0.md)) | WSL with Docker on Chris's PC, the CI container (clang 22), from `e90ebaca` and the same disc | Pending |
 | `SHA256SUMS` | Pending | Made from all five files downloaded back from the `v0.14.0` draft | Pending |
 
 ## What it contains
@@ -62,8 +59,8 @@ merge).
 | 1 | Scope | Passed | Above; every new gameplay/rendering setting is off or unchanged by default (`#680`, `#695`, `#584`, `#686`/`#692`, `#687`, `#694`), with `#691` and `#685` as targeted bug fixes and `#618`/`#696`/`#697` as UI/telemetry improvements |
 | 2 | Windows tasks | Pending | [WINDOWS_BUILD_0.14.0.md](WINDOWS_BUILD_0.14.0.md) |
 | 3 | What changed for PadMint | Passed | `git diff v0.13.0 HEAD -- padmint.json` is empty; `check_padmint_catalog.py`: recipe and PadMint both offer `macos-arm64`, `windows-arm64`, `windows-x86_64` |
-| 4 | Artifacts | Pending | Pre-freeze dry-run on `f60b9111` passed `check_public_assets.sh` and PadMint `audit` (`0` address-named functions on IPA/recipe, `11` on source zip). Final freeze-commit artifacts to be built, gated and uploaded next |
-| 5 | PadMint player check, with the checkout | Pending | To run on clean freeze checkout with PadMint `origin/main` and Apple Python 3.9.6 |
+| 4 | Artifacts | Apple/source passed; desktop pending | Above: `check_public_assets.sh` and PadMint `audit` (PadMint `origin/main` `e912d84a`, Apple Python 3.9.6) passed on `BlueWake-v0.14.0-ios-unsigned.ipa`, `BlueWake-v0.14.0-source.zip` and `BlueWake-v0.14.0-padmint.json`. All three are uploaded to the `v0.14.0` draft targeting `e90ebaca` with matching GitHub SHA-256 digests. Windows zip and Linux AppImage pending |
+| 5 | PadMint player check, with the checkout | Passed | PadMint `origin/main` `e912d84a`, Apple Python 3.9.6, an empty PadMint folder, clean detached checkout of `e90ebaca`, the release IPA and Chris's GZLE01 disc: passed in `11,224 s` (`3 h 7 min`, December 11), with full local training, `923/923` iOS module steps (including `#584` `moduleart` and `#695` `hud`), signing and verification (`exit 0`). No catalog changes listed. Private personal build kept local and its temporary folder moved to the Trash |
 | 6 | Player-facing text | Pending | README and guides update PR to merge after publishing |
 | 7 | `SHA256SUMS` | Pending | After Windows zip and Linux AppImage are uploaded and gated |
 | 8–12 | After publishing | Pending | |

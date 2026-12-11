@@ -33,7 +33,7 @@ The full reasoning is in [PERFORMANCE.md](PERFORMANCE.md#the-plan). In short:
 
 ## December 11: 0.14.0, build 16 frozen
 
-0.14.0 (build 16) is frozen on `main` (RecompCore `a91a816ad7`, `RecompCore#73`). Highlights since 0.13.0: the Wind
+0.14.0 (build 16) is frozen at `e90ebaca` (#700, RecompCore `a91a816ad7`, `RecompCore#73`). The Apple-side files (`ios-unsigned.ipa`, `source.zip`, `padmint.json`) are in the `v0.14.0` draft release and passed `check_public_assets.sh`, PadMint `audit`, and PadMint's full `player-check.sh` (11,224 s, Apple Python 3.9.6). Highlights since 0.13.0: the Wind
 Waker-styled desktop settings menu (#618), Mods › HUD & Dynamic HUD (#695, #675), render resolution up to 8x (#680,
 #544), opt-in art fixes for low-linked modules (#584, #545), full keyboard remapping with Swap/Clear (#686, #692,
 #683), controller Back+X/Y save-state hotkeys (#687, #357), the bomb/dialogue right-stick zoom-latch fix (#691, #644),
@@ -45,10 +45,9 @@ check.
 
 | Next, in order | Evidence and scope | Done when |
 | --- | --- | --- |
-| Apple-side files and PadMint player check | [RELEASE_0.14.0.md](status/RELEASE_0.14.0.md), lines 3 to 5, on the Mac from the freeze commit | Draft `v0.14.0` holds build 16's IPA, source zip and `padmint.json`, all gated, and `player-check.sh` has passed |
-| Windows zip and Linux AppImage | [WINDOWS_BUILD_0.14.0.md](status/WINDOWS_BUILD_0.14.0.md), on Chris's PC from the freeze commit | Both uploaded to the `v0.14.0` draft and their results PR merged |
+| Windows zip and Linux AppImage | [WINDOWS_BUILD_0.14.0.md](status/WINDOWS_BUILD_0.14.0.md), on Chris's PC from `e90ebaca` | Both uploaded to the `v0.14.0` draft and their results PR merged |
 | Gate desktop artifacts & publish | Mac release gate on Windows zip + AppImage, `SHA256SUMS`, Chris publishes | Tag `v0.14.0` published as `releases/latest`; README/guides PR merged; post-publish `player-check.sh` and issue replies done |
-| Next release (0.15.0): #677, #648, #342, #551 | #677 (Less input delay; Windows D3D12 verified Dec 11, needs author rebase); #648 (menu translations + `pt-br.txt`, needs rebase after #618); #342 (`RecompCore#39` cold-cache Picto Box); #551 (`GXSetDrawDone` overlap after `RecompCore#75`) | Rebased / decided, checked, then merged |
+| Next release (0.15.0): #677, #648, #551 (#342 already merged post-freeze as `d9dd8220`) | #677 (Less input delay; Windows D3D12 verified Dec 11, needs author rebase); #648 (menu translations + `pt-br.txt`, needs rebase after #618); #551 (`GXSetDrawDone` overlap after `RecompCore#75`) | Rebased / decided, checked, then merged |
 
 ## December 1: 0.13.0 published
 
