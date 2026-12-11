@@ -183,6 +183,16 @@ target_include_directories(bluewake_perf_monitor_test PRIVATE ${CMAKE_CURRENT_SO
 add_test(NAME bluewake_perf_monitor_test COMMAND bluewake_perf_monitor_test)
 set_tests_properties(bluewake_perf_monitor_test PROPERTIES TIMEOUT 30)
 
+add_executable(bluewake_perf_monitor_platform_test ../../tests/perf_monitor_platform_test.cpp src/perf_monitor.c)
+target_compile_features(bluewake_perf_monitor_platform_test PRIVATE cxx_std_20)
+target_include_directories(bluewake_perf_monitor_platform_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_options(bluewake_perf_monitor_platform_test PRIVATE -Wall -Wextra -Werror)
+if(NOT WIN32)
+    target_link_libraries(bluewake_perf_monitor_platform_test PRIVATE ${CMAKE_DL_LIBS})
+endif()
+add_test(NAME bluewake_perf_monitor_platform_test COMMAND bluewake_perf_monitor_platform_test)
+set_tests_properties(bluewake_perf_monitor_platform_test PROPERTIES TIMEOUT 30)
+
 # The panel's hand-written Vulkan structures against the real header, where the build
 # has one (the renderer's pinned headers do): a moved field would otherwise show as a
 # garbled card name rather than a build error.

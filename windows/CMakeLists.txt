@@ -571,6 +571,15 @@ add_executable(bluewake_texture_pack_status_test ${BLUEWAKE_REPO_ROOT}/tests/tex
 target_compile_features(bluewake_texture_pack_status_test PRIVATE cxx_std_20)
 add_test(NAME bluewake_texture_pack_status_test COMMAND bluewake_texture_pack_status_test)
 
+add_executable(bluewake_perf_monitor_platform_test
+    ${BLUEWAKE_REPO_ROOT}/tests/perf_monitor_platform_test.cpp
+    ${BLUEWAKE_HOST_SRC}/perf_monitor.c)
+target_compile_features(bluewake_perf_monitor_platform_test PRIVATE cxx_std_20)
+target_include_directories(bluewake_perf_monitor_platform_test PRIVATE ${BLUEWAKE_HOST_SRC})
+target_compile_options(bluewake_perf_monitor_platform_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME bluewake_perf_monitor_platform_test COMMAND bluewake_perf_monitor_platform_test)
+set_tests_properties(bluewake_perf_monitor_platform_test PROPERTIES TIMEOUT 30)
+
 add_executable(bluewake_input_remap_test ${BLUEWAKE_REPO_ROOT}/tests/input_remap_test.cpp)
 target_compile_features(bluewake_input_remap_test PRIVATE cxx_std_20)
 target_include_directories(bluewake_input_remap_test PRIVATE ${GXRUNTIME_DIR}/graphics/aurora/include)
