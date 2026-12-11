@@ -90,6 +90,12 @@ jobs:
                 echo "Unexpected personal game module"; exit 1
               fi
               ctest --test-dir build/linux-host --output-on-failure -R "^bluewake_"
+              cmake -S linux -B build/linux-extractor -G Ninja \
+                -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+                -DBLUEWAKE_LINUX_EXTRACTOR_ONLY=ON
+              cmake --build build/linux-extractor --target bluewake_disc_extract --parallel 2
+              test -f build/linux-extractor/bluewake_disc_extract
+              python3 -m unittest tests/test_padmint_module.py -v
             '
       - name: Package and validate a disc-free AppImage fixture
         run: |
