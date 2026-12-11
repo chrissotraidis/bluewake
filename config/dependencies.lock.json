@@ -112,7 +112,7 @@
     {
       "id": "recompcore",
       "url": "https://github.com/chrissotraidis/RecompCore",
-      "sha": "a91a816ad76cd02115311f56d551ac324c741a14",
+      "sha": "fe742392ce6d8766f573454ba489fe3a33c1e2a5",
       "branch": "bluewake-next",
       "upstream_pull_request": "https://github.com/chrissotraidis/RecompCore/pull/73 (the held presents dropped before ImGui and RmlUi shut down, bluewake#656; its head, merged into bluewake-next after #70 as 382e42e0); before it: https://github.com/chrissotraidis/RecompCore/pull/70 (0.13.0's second batch, on bluewake-next after #66: #68 with #67, then #69; merged into bluewake-next as 6970ae89); before it: https://github.com/chrissotraidis/RecompCore/pull/66 (merged into bluewake-next as 7d3c18b1): #65, #62, #63, #58, #59, #51, #64 and #54, and a fix for #65 with #51",
       "license": "GPL-3.0",
@@ -600,9 +600,11 @@
         "picto_actor_id": {
           "runtime": "5423b269e01d629fd3668c822887a6d54b620c79",
           "tracked_patches": [
-            "patches/recompcore/0177-answer-picto-actor-id-from-current-efb.patch"
+            "patches/recompcore/0177-answer-picto-actor-id-from-current-efb.patch",
+            "patches/recompcore/0223-wait-for-alpha-only-pipelines.patch"
           ],
-          "evidence": "Mac M3 Max Metal: clear Lenzo subject 94/detail 0; empty-wall subject 0 with normal warm-cache rendering. Copied card unchanged. Contributors confirmed Linux/M4 Pro and all three Lenzo photos plus bad-photo rejection on Windows. Cold first-use alpha-only draws can still be skipped while pipelines compile; RecompCore#39 is a separate Mac-tested follow-up awaiting Windows/Linux gameplay checks."
+          "evidence": "Mac M3 Max Metal: clear Lenzo subject 94/detail 0; empty-wall subject 0 with normal warm-cache rendering. Copied card unchanged. Contributors confirmed Linux/M4 Pro and all three Lenzo photos plus bad-photo rejection on Windows. Cold first-use alpha-only draws can still be skipped while pipelines compile; RecompCore#39 is a separate Mac-tested follow-up awaiting Windows/Linux gameplay checks.",
+          "cold_cache_followup": "fe742392ce6d8766f573454ba489fe3a33c1e2a5"
         },
         "vulkan_resize": {
           "runtime": "f647d03d3886eb2357950190fe1cba3fa3d10242",

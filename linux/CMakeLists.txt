@@ -190,6 +190,7 @@ target_compile_definitions(bluewake PRIVATE BLUEWAKE_HAS_DSP_ADAPTER=1)
 target_link_libraries(bluewake PRIVATE bluewake_dsp_adapter)
 
 if(BLUEWAKE_LINUX_REGRESSION_TESTS)
+    include("${BLUEWAKE_REPO_ROOT}/cmake/picto_peek_test.cmake")
     enable_testing()
     # The native-math oracle requires a local player-owned module and remains an
     # explicit build; the synthetic guard and work-pool tests remain public-safe.
