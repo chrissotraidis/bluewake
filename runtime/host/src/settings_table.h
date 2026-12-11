@@ -266,6 +266,25 @@ inline constexpr Setting kSettings[] = {
     {.key = "BLUEWAKE_MODS", .old_windows = "betterww", .label = "Better Wind Waker", .tab = Tab::Mods,
      .control = Control::Custom, .next_launch = Os::All},
     {.key = "BLUEWAKE_OPTIONS", .tab = Tab::Mods, .next_launch = Os::All}, // Windows: option.NAME
+    // The HUD (game_options.c, hook_hud; through Better Wind Waker's "hud" site,
+    // so only with it on): each corner shown or hidden, and Dynamic fading the
+    // corners left shown when nothing needs them. All shown, Dynamic off: the
+    // game's own HUD. Take effect at once.
+    {.key = "BLUEWAKE_HUD_UPPER_LEFT", .kind = Kind::Choice, .fallback = "0", .label = "Upper left: hearts and magic",
+     .tab = Tab::Mods, .control = Control::Chooser, .group = "HUD"},
+    {.key = "BLUEWAKE_HUD_UPPER_RIGHT", .kind = Kind::Choice, .fallback = "0", .label = "Upper right: the buttons",
+     .tab = Tab::Mods, .control = Control::Chooser},
+    {.key = "BLUEWAKE_HUD_LOWER_LEFT", .kind = Kind::Choice, .fallback = "0", .label = "Lower left: the minimap",
+     .tab = Tab::Mods, .control = Control::Chooser,
+     .note = "Map only keeps the minimap and takes away the D-pad cross and its labels."},
+    {.key = "BLUEWAKE_HUD_LOWER_RIGHT", .kind = Kind::Choice, .fallback = "0", .label = "Lower right: rupees and keys",
+     .tab = Tab::Mods, .control = Control::Chooser},
+    {.key = "BLUEWAKE_HUD_DYNAMIC", .kind = Kind::Bool, .label = "Dynamic HUD", .tab = Tab::Mods,
+     .control = Control::Switch,
+     .note = "The corners left shown fade out when nothing needs them and come back when something does: the hearts "
+             "and magic when they change, the buttons when you use an item, both in a fight or locked on; rupees "
+             "and keys when you get or spend them; the D-pad cross when you press the D-pad. The minimap stays. "
+             "Needs Better Wind Waker on."},
     {.key = "BLUEWAKE_STAGE_SELECT_TOGGLE", .old_windows = "stage_select", .kind = Kind::Bool,
      .label = "Developers' stage select (F7)", .tab = Tab::Gameplay, .control = Control::Custom,
      .note = "F7 during play opens the menu the developers used to jump to any room, from your own file; F7 in the menu goes back. On a controller, Back (View on Xbox, Share or Create on PlayStation) opens these settings and the button below does the same. Off by default.",

@@ -28,7 +28,9 @@ static const char* const kFileOrder[] = {
     "DOL_AURORA_FRAME_INTERP", "DOL_AURORA_FRAME_INTERP_STEPS", "DOL_AURORA_FRAME_INTERP_PACING",
     "DOL_AURORA_FPS_POSITION", "DOL_AURORA_FORCE_ANISO", "DOL_AURORA_EDGE_SMOOTHING", "DOL_AURORA_GAME_DOF",
     "DOL_AURORA_GAME_DOF_START",
-    "BLUEWAKE_MODS", "BLUEWAKE_OPTIONS", "BLUEWAKE_STAGE_SELECT_TOGGLE", "BLUEWAKE_FOREST_WATER_KEEP_TREES",
+    "BLUEWAKE_MODS", "BLUEWAKE_OPTIONS", "BLUEWAKE_HUD_UPPER_LEFT", "BLUEWAKE_HUD_UPPER_RIGHT",
+    "BLUEWAKE_HUD_LOWER_LEFT", "BLUEWAKE_HUD_LOWER_RIGHT", "BLUEWAKE_HUD_DYNAMIC",
+    "BLUEWAKE_STAGE_SELECT_TOGGLE", "BLUEWAKE_FOREST_WATER_KEEP_TREES",
     "BLUEWAKE_FOREST_WATER_30_MINUTES", "BLUEWAKE_FADE_FRAMES", "BLUEWAKE_FAST_FORWARD", "BLUEWAKE_QUICK_DOORS", "BLUEWAKE_SAIL_ON_Z",
     "BLUEWAKE_CLIMB", "BLUEWAKE_CLIMB_STAMINA", "BLUEWAKE_JUMP_BUTTON", "BLUEWAKE_SPRINT_SPEED",
     "BLUEWAKE_SPRINT_CHOICE", "BLUEWAKE_TURBO", "BLUEWAKE_TURBO_SPEED", "BLUEWAKE_PAD_SWAP_AB", "BLUEWAKE_PAD_LAYOUT_PENDING", "BLUEWAKE_PAD_SWAP_LR",
@@ -216,6 +218,15 @@ int main() {
            std::strcmp(art->group, "Fixes") == 0);
     for (const Os os : {Os::Windows, Os::Linux, Os::Mac})
         assert(!default_on(*art, os) && next_launch_on(*art, os));
+    // The HUD's rows: every corner shown and Dynamic off, the game's own HUD;
+    // taken at once, in the Mods tab under Better Wind Waker, whose site they use.
+    const Setting* hud = find("BLUEWAKE_HUD_UPPER_LEFT");
+    assert(hud != nullptr && hud == find("BLUEWAKE_OPTIONS") + 1 && std::strcmp(hud->group, "HUD") == 0);
+    for (const Setting* s = hud; s != hud + 4; ++s)
+        assert(s->kind == Kind::Choice && s->tab == Tab::Mods && std::strcmp(s->fallback, "0") == 0 &&
+               !next_launch_on(*s));
+    const Setting* dynamic = find("BLUEWAKE_HUD_DYNAMIC");
+    assert(dynamic == hud + 4 && !default_on(*dynamic) && !next_launch_on(*dynamic));
     // A switch left empty (KEY= in an older settings file) shows its default,
     // as the game's readers take it: the stick camera is on there, not off.
     const bool stick = default_on(*find("BLUEWAKE_STICK_CAMERA"));
