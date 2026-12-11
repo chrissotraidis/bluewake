@@ -508,6 +508,8 @@ inline bool bw_key_map_ui(BwKeyMap* map) {
         ImGui::Separator();
         ImGui::TextWrapped("%s is already used by %s.", bw_key_name(conflict.scancode),
                            kBwKeyLabels[conflict.holder]);
+        char clear_label[96];
+        std::snprintf(clear_label, sizeof clear_label, "Clear %s", kBwKeyLabels[conflict.holder]);
         if (map->scancode[conflict.target] != PAD_KEY_INVALID) {
             char swap_label[96];
             std::snprintf(swap_label, sizeof swap_label, "Swap (%s gets %s)", kBwKeyLabels[conflict.holder],
@@ -518,8 +520,6 @@ inline bool bw_key_map_ui(BwKeyMap* map) {
             }
             ImGui::SameLine();
         }
-        char clear_label[96];
-        std::snprintf(clear_label, sizeof clear_label, "Clear %s", kBwKeyLabels[conflict.holder]);
         if (ImGui::SmallButton(clear_label)) {
             changed |= bw_key_map_resolve_clear(map, &conflict);
             done_frame = frame;
