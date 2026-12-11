@@ -36,6 +36,8 @@ final class Shell {
     /** The D-pad in Items and Quest Status (runtime/host/src/dpad_menus.h), applied at once. */
     static native void nativeSetDpadMenus(boolean on);
     static native boolean nativeGameRunning();
+    /** Texture replacements registered by Aurora at start, or -1 when no pack was loaded (#336). */
+    static native long nativeTexturePackReplacements();
     /** Better Wind Waker's option at a position: {name, title, default_on, on} ("1" or "0"), or null. */
     static native String[] nativeGameOption(int position);
     static native boolean nativeCardValidate(String path);

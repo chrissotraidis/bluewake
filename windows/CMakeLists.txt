@@ -567,6 +567,10 @@ target_compile_features(bluewake_settings_file_test PRIVATE cxx_std_20)
 target_include_directories(bluewake_settings_file_test PRIVATE ${GXRUNTIME_DIR}/graphics/aurora/include)
 add_test(NAME bluewake_settings_file_test COMMAND bluewake_settings_file_test)
 
+add_executable(bluewake_texture_pack_status_test ${BLUEWAKE_REPO_ROOT}/tests/texture_pack_status_test.cpp)
+target_compile_features(bluewake_texture_pack_status_test PRIVATE cxx_std_20)
+add_test(NAME bluewake_texture_pack_status_test COMMAND bluewake_texture_pack_status_test)
+
 add_executable(bluewake_input_remap_test ${BLUEWAKE_REPO_ROOT}/tests/input_remap_test.cpp)
 target_compile_features(bluewake_input_remap_test PRIVATE cxx_std_20)
 target_include_directories(bluewake_input_remap_test PRIVATE ${GXRUNTIME_DIR}/graphics/aurora/include)
