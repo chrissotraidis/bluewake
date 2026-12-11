@@ -36,16 +36,28 @@ PRIVATE = re.compile(r"(\.(iso|gcm|rvz|wia|gcz|ciso|nfs|wbfs|dol|rel|arc|card|gc
                      r"|^nodtool\.exe|^portable\.txt|^sram\.bin|^settings\.ini)$", re.I)
 NOT_SHIPPED = {"nodtool.exe", "bluewake_disc_extract.exe"}
 DEPS = ROOT / "build/windows/app/_deps"
-REQUIRED_LICENSES = {
+SDL3_LICENSE_REL = Path("sdl3_prebuilt-src/licenses/SDL3/LICENSE.txt")
+STATIC_LICENSES = {
     "BlueWake-GPL-3.0.txt": ROOT / "LICENSE",
     "RecompCore-COPYING.txt": ROOT / "ref/recompcore/COPYING",
     "Aurora-MIT.txt": ROOT / "ref/recompcore/GXRuntime/graphics/aurora/LICENSE",
     "MbedTLS-Apache-2.0.txt": ROOT / "ref/recompcore/Externals/mbedtls/LICENSE",
-    "SDL3-zlib.txt": DEPS / "sdl3_prebuilt-src/licenses/SDL3/LICENSE.txt",
     # The prebuilt Dawn package and DXC's DLLs carry no license text of their own.
     "Dawn-BSD-3-Clause.txt": ROOT / "windows/licenses/Dawn-BSD-3-Clause.txt",
     "DirectXShaderCompiler.txt": ROOT / "windows/licenses/DirectXShaderCompiler-LICENSE.txt",
 }
+REQUIRED_LICENSES = {
+    **STATIC_LICENSES,
+    "SDL3-zlib.txt": DEPS / SDL3_LICENSE_REL,
+}
+
+
+def resolve_deps_dir(app):
+    """Prefer the versioned build's app/_deps beside --app (e.g. build/windows-0.14.0/app/_deps)."""
+    sibling = app.resolve().parent / "app" / "_deps"
+    if sibling.is_dir():
+        return sibling
+    return DEPS
 LICENSE_NAME = re.compile(r"^(LICEN[CS]E|COPYING|NOTICE)(\.(txt|md|TXT))?$", re.I)
 NOT_SHIPPED_DEPS = {"googletest"}  # tests only
 
@@ -169,13 +181,18 @@ def stage_app(app, stage, version):
     if not rl_manifest.is_file():
         sys.exit(f"missing RecompLauncher manifest ({rl_manifest})")
     shutil.copy2(rl_manifest, stage / "recomplauncher.json")
+    deps = resolve_deps_dir(app)
+    required_licenses = {
+        **STATIC_LICENSES,
+        "SDL3-zlib.txt": deps / SDL3_LICENSE_REL,
+    }
     licenses = stage / "licenses"
     licenses.mkdir()
-    for name, source in REQUIRED_LICENSES.items():
+    for name, source in required_licenses.items():
         if not source.is_file():
             sys.exit(f"no license text for {name} ({source})")
         shutil.copy2(source, licenses / name)
-    for dep in sorted(DEPS.glob("*-src")) if DEPS.is_dir() else []:
+    for dep in sorted(deps.glob("*-src")) if deps.is_dir() else []:
         if dep.name[:-4] in NOT_SHIPPED_DEPS:
             continue
         for f in sorted(dep.iterdir()):

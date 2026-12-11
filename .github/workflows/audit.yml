@@ -67,6 +67,8 @@ jobs:
         run: python3 tests/test_padmint_module.py
       - name: Preserve RecompLauncher manifest and packaging contracts
         run: python3 tests/test_recomplauncher_manifest.py
+      - name: Windows packager resolves versioned build dependency licenses
+        run: python3 tests/test_windows_package_release.py
       - name: Step past the four cache operations
         run: python3 tests/test_cache_ops.py
       - name: Bound synthetic instant-text patching under sanitizers
