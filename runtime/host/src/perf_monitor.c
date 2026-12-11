@@ -12,9 +12,25 @@
 #include <string.h>
 
 #if defined(_WIN32)
+#ifndef COBJMACROS
+#define COBJMACROS
+#endif
 #include <windows.h>
+#include <dxgi1_4.h>
+#include <pdh.h>
+#include <pdhmsg.h>
 #include <psapi.h>
 #elif defined(__APPLE__)
+#include <TargetConditionals.h>
+#include <dlfcn.h>
+#if !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE
+#include <mach/mach.h>
+#include <mach/mach_host.h>
+#include <mach/processor_info.h>
+#include <mach/task_info.h>
+#include <mach/vm_map.h>
+#include <sys/resource.h>
+#endif
 #include <sys/sysctl.h>
 #include <unistd.h>
 #else
@@ -119,6 +135,168 @@ int bw_perf_card_choice(const BwPerfCardProbe* probes, int count) {
     return -1;
 }
 
+static bool is_ascii_space(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
+
+static char ascii_lower(char c) { return (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c; }
+
+void bw_perf_trim_spaces(char* dst, size_t dst_size, const char* src) {
+    if (dst == NULL || dst_size == 0)
+        return;
+    if (src == NULL) {
+        dst[0] = '\0';
+        return;
+    }
+    while (*src != '\0' && is_ascii_space(*src))
+        ++src;
+    size_t len = strlen(src);
+    while (len > 0 && is_ascii_space(src[len - 1]))
+        --len;
+    if (len >= dst_size)
+        len = dst_size - 1;
+    if (len > 0)
+        memmove(dst, src, len);
+    dst[len] = '\0';
+}
+
+float bw_perf_cpu_delta_pct(unsigned long long total_now, unsigned long long idle_now,
+                            unsigned long long total_prev, unsigned long long idle_prev) {
+    if (total_now <= total_prev || idle_now < idle_prev)
+        return -1.f;
+    const unsigned long long d_total = total_now - total_prev;
+    const unsigned long long d_idle = idle_now - idle_prev;
+    if (d_idle >= d_total)
+        return 0.f;
+    const float pct = (float)(100.0 * (double)(d_total - d_idle) / (double)d_total);
+    return pct > 100.f ? 100.f : pct;
+}
+
+int bw_perf_dxgi_adapter_choice(const BwPerfDxgiProbe* probes, int count) {
+    if (probes == NULL || count <= 0)
+        return -1;
+    int best = -1;
+    for (int i = 0; i < count; ++i) {
+        if (probes[i].is_software)
+            continue;
+        if (best < 0 || probes[i].dedicated_bytes > probes[best].dedicated_bytes ||
+            (probes[i].dedicated_bytes == probes[best].dedicated_bytes &&
+             probes[i].shared_bytes > probes[best].shared_bytes)) {
+            best = i;
+        }
+    }
+    return best;
+}
+
+BwPerfGpuMemory bw_perf_dxgi_memory(const BwPerfDxgiProbe* probe) {
+    BwPerfGpuMemory out = {-1.f, -1.f, false};
+    if (probe == NULL)
+        return out;
+    // Integrated Radeon and Intel GPUs on Windows commonly expose a small UMA
+    // carve-out (128-512 MiB) as DedicatedVideoMemory and the rest as shared
+    // system memory; discrete cards expose > 512 MiB of dedicated VRAM (#535).
+    static const unsigned long long kApuCarveoutLimit = 512ull * 1024ull * 1024ull;
+    if (probe->dedicated_bytes > kApuCarveoutLimit) {
+        out.shared = false;
+        out.total_mb = (float)((double)probe->dedicated_bytes / 1048576.0);
+        if (probe->has_local_usage) {
+            const unsigned long long used =
+                probe->local_used_bytes > probe->dedicated_bytes ? probe->dedicated_bytes : probe->local_used_bytes;
+            out.used_mb = (float)((double)used / 1048576.0);
+        }
+        return out;
+    }
+    unsigned long long total = probe->dedicated_bytes + probe->shared_bytes;
+    if (total == 0ull)
+        total = probe->local_budget_bytes + probe->nonlocal_budget_bytes;
+    if (total == 0ull)
+        return out;
+    out.shared = true;
+    out.total_mb = (float)((double)total / 1048576.0);
+    if (probe->has_local_usage || probe->has_nonlocal_usage) {
+        unsigned long long used = (probe->has_local_usage ? probe->local_used_bytes : 0ull) +
+                                  (probe->has_nonlocal_usage ? probe->nonlocal_used_bytes : 0ull);
+        if (used > total)
+            used = total;
+        out.used_mb = (float)((double)used / 1048576.0);
+    }
+    return out;
+}
+
+bool bw_perf_pdh_matches_luid(const char* instance_name, unsigned high_part, unsigned low_part) {
+    if (instance_name == NULL)
+        return false;
+    char needle[32];
+    snprintf(needle, sizeof needle, "luid_0x%08x_0x%08x", high_part, low_part);
+    const size_t nlen = strlen(needle);
+    for (const char* p = instance_name; *p != '\0'; ++p) {
+        size_t k = 0;
+        while (k < nlen && p[k] != '\0' && ascii_lower(p[k]) == needle[k])
+            ++k;
+        if (k == nlen)
+            return true;
+    }
+    return false;
+}
+
+float bw_perf_gpu_engine_sum(const double* values, int count) {
+    if (values == NULL || count <= 0)
+        return -1.f;
+    double sum = 0.0;
+    int valid = 0;
+    for (int i = 0; i < count; ++i) {
+        const double v = values[i];
+        if (v >= 0.0 && v <= 1e6) {
+            sum += v;
+            ++valid;
+        }
+    }
+    if (valid == 0)
+        return -1.f;
+    if (sum > 100.0)
+        sum = 100.0;
+    return (float)sum;
+}
+
+unsigned long long bw_perf_mac_vm_used_bytes(unsigned long long internal_pages,
+                                             unsigned long long purgeable_pages,
+                                             unsigned long long wired_pages,
+                                             unsigned long long compressed_pages,
+                                             unsigned long long page_size,
+                                             unsigned long long total_bytes) {
+    if (page_size == 0ull)
+        return 0ull;
+    const unsigned long long app_pages = internal_pages > purgeable_pages ? internal_pages - purgeable_pages : 0ull;
+    const unsigned long long used_pages = app_pages + wired_pages + compressed_pages;
+    if (used_pages > (~0ull) / page_size)
+        return total_bytes;
+    const unsigned long long bytes = used_pages * page_size;
+    return (total_bytes != 0ull && bytes > total_bytes) ? total_bytes : bytes;
+}
+
+BwPerfGpuMemory bw_perf_mac_gpu_memory(bool has_vram_used, unsigned long long vram_used_bytes,
+                                       unsigned long long vram_total_mb, bool has_sys_used,
+                                       unsigned long long sys_used_bytes,
+                                       unsigned long long system_ram_bytes) {
+    BwPerfGpuMemory out = {-1.f, -1.f, false};
+    if (vram_total_mb != 0ull) {
+        const unsigned long long total_bytes = vram_total_mb * 1048576ull;
+        out.total_mb = (float)vram_total_mb;
+        out.shared = false;
+        if (has_vram_used) {
+            const unsigned long long clamped = vram_used_bytes > total_bytes ? total_bytes : vram_used_bytes;
+            out.used_mb = (float)((double)clamped / 1048576.0);
+        }
+        return out;
+    }
+    if (has_sys_used && system_ram_bytes != 0ull) {
+        const unsigned long long clamped = sys_used_bytes > system_ram_bytes ? system_ram_bytes : sys_used_bytes;
+        out.total_mb = (float)((double)system_ram_bytes / 1048576.0);
+        out.used_mb = (float)((double)clamped / 1048576.0);
+        out.shared = true;
+        return out;
+    }
+    return out;
+}
+
 // The machine's counters as they were at the last read, for the deltas that
 // make a load a share rather than a total since the machine came up.
 static struct {
@@ -126,14 +304,18 @@ static struct {
 } machine;
 
 static void sample_machine(unsigned long long now_ns);
+static void reset_machine(void);
 
 // The parts' names and the sensor directory, read once: they do not change
 // while the game runs (a reset reads them again).
 static int named;
+#if defined(__linux__) || defined(__ANDROID__)
 static char cpu_sensor_dir[192];
+#endif
 
 void bw_perf_reset(void) {
     named = 0;   // the names are read again; the sensor directory is kept
+    reset_machine();
     memset(&g, 0, sizeof g);
     memset(&machine, 0, sizeof machine);
     g.stats.cpu_total_pct = g.stats.cpu_game_pct = g.stats.cpu_temp_c = -1.f;
@@ -181,6 +363,30 @@ void bw_perf_present(unsigned long long now_ns) {
         sample_machine(now_ns);
 }
 
+// Dynamic library loading shared by Vulkan, Windows DXGI/PDH/Registry, and
+// macOS IOKit/CoreFoundation so the host needs no extra link libraries.
+#if defined(_WIN32)
+static void* library_open(const char* name) { return (void*)LoadLibraryA(name); }
+static void* library_symbol(void* library, const char* name) { return (void*)GetProcAddress((HMODULE)library, name); }
+static void library_close(void* library) {
+    if (library != NULL)
+        FreeLibrary((HMODULE)library);
+}
+#else
+static void* library_open(const char* name) { return dlopen(name, RTLD_NOW | RTLD_LOCAL); }
+static void* library_symbol(void* library, const char* name) { return dlsym(library, name); }
+static void library_close(void* library) {
+    if (library != NULL)
+        dlclose(library);
+}
+#endif
+
+// dlsym/GetProcAddress hand back an object pointer and C says a function pointer is
+// not one; POSIX and Windows both guarantee the conversion, and going through
+// memcpy keeps the cast ISO C forbids out of the source. Like the renderer's own
+// loader does.
+static void library_function(void* target, size_t size, void* symbol) { memcpy(target, &symbol, size); }
+
 // --- the card, as Vulkan names it --------------------------------------------
 //
 // The card's counters come from the driver's sysfs, but its name does not: sysfs
@@ -194,20 +400,8 @@ void bw_perf_present(unsigned long long now_ns) {
 
 #if defined(_WIN32)
 #define BW_VK_LIBRARY "vulkan-1.dll"
-static void* library_open(const char* name) { return (void*)LoadLibraryA(name); }
-static void* library_symbol(void* library, const char* name) { return (void*)GetProcAddress((HMODULE)library, name); }
-static void library_close(void* library) {
-    if (library != NULL)
-        FreeLibrary((HMODULE)library);
-}
 #else
 #define BW_VK_LIBRARY "libvulkan.so.1"
-static void* library_open(const char* name) { return dlopen(name, RTLD_NOW | RTLD_LOCAL); }
-static void* library_symbol(void* library, const char* name) { return dlsym(library, name); }
-static void library_close(void* library) {
-    if (library != NULL)
-        dlclose(library);
-}
 #endif
 
 // Only the head of VkPhysicalDeviceProperties is read, and its fields up to the
@@ -260,12 +454,6 @@ enum {
     BW_VK_DEVICE_LOCAL_HEAP = 1u,
     BW_VK_API_1_0 = 1u << 22,
 };
-
-// dlsym/GetProcAddress hand back an object pointer and C says a function pointer is
-// not one; POSIX and Windows both guarantee the conversion, and going through
-// memcpy keeps the cast ISO C forbids out of the source. Like the renderer's own
-// loader does.
-static void library_function(void* target, size_t size, void* symbol) { memcpy(target, &symbol, size); }
 
 // The device's name into name, and its device-local memory into vram_mb (left
 // alone when the driver reports none). 1 when a device answered.
@@ -771,10 +959,53 @@ static void sample_machine(unsigned long long now_ns) {
 #endif
 }
 
+static void reset_machine(void) {}
+
 #elif defined(_WIN32)
-// Windows: the system's own counters for the processor and the memory, and this
-// process's share of the processor. The card's counters need NVML or ADL, which
-// this does not read yet, so its numbers stay "-".
+// Windows: system CPU and RAM counters, CPU model from the registry, GPU name
+// and VRAM/shared memory via DXGI (handling both discrete cards and integrated
+// Radeon/Intel APUs), and 3D GPU load via PDH (#535).
+static const GUID kIidDxgiFactory1 = {
+    0x770aae78u, 0xf26fu, 0x4dbau, {0xa8u, 0x29u, 0x25u, 0x3cu, 0x83u, 0xd1u, 0xb3u, 0x87u}};
+static const GUID kIidDxgiAdapter3 = {
+    0x645967a4u, 0x1392u, 0x4310u, {0xa7u, 0x98u, 0x80u, 0x53u, 0xceu, 0x3eu, 0x93u, 0xfdu}};
+
+typedef HRESULT(WINAPI* BwCreateDXGIFactory1)(REFIID, void**);
+typedef PDH_STATUS(WINAPI* BwPdhOpenQueryW)(LPCWSTR, DWORD_PTR, PDH_HQUERY*);
+typedef PDH_STATUS(WINAPI* BwPdhAddEnglishCounterW)(PDH_HQUERY, LPCWSTR, DWORD_PTR, PDH_HCOUNTER*);
+typedef PDH_STATUS(WINAPI* BwPdhCollectQueryData)(PDH_HQUERY);
+typedef PDH_STATUS(WINAPI* BwPdhGetFormattedCounterArrayW)(PDH_HCOUNTER, DWORD, LPDWORD, LPDWORD,
+                                                           PPDH_FMT_COUNTERVALUE_ITEM_W);
+typedef PDH_STATUS(WINAPI* BwPdhCloseQuery)(PDH_HQUERY);
+typedef LSTATUS(WINAPI* BwRegOpenKeyExA)(HKEY, LPCSTR, DWORD, REGSAM, PHKEY);
+typedef LSTATUS(WINAPI* BwRegQueryValueExA)(HKEY, LPCSTR, LPDWORD, LPDWORD, LPBYTE, LPDWORD);
+typedef LSTATUS(WINAPI* BwRegCloseKey)(HKEY);
+
+static struct {
+    int dxgi_tried;
+    void* dxgi_lib;
+    BwCreateDXGIFactory1 create_factory1;
+    int pdh_tried;
+    void* pdh_lib;
+    BwPdhCollectQueryData pdh_collect;
+    BwPdhGetFormattedCounterArrayW pdh_array;
+    BwPdhCloseQuery pdh_close;
+    PDH_HQUERY pdh_query;
+    PDH_HCOUNTER pdh_gpu_counter;
+    int pdh_primed;
+    int has_luid;
+    unsigned luid_high, luid_low;
+    int card_logged;
+} win_perf;
+
+static void reset_machine(void) {
+    if (win_perf.pdh_query != NULL && win_perf.pdh_close != NULL)
+        win_perf.pdh_close(win_perf.pdh_query);
+    library_close(win_perf.pdh_lib);
+    library_close(win_perf.dxgi_lib);
+    memset(&win_perf, 0, sizeof win_perf);
+}
+
 static unsigned long long filetime_to_u64(FILETIME time) {
     ULARGE_INTEGER value;
     value.LowPart = time.dwLowDateTime;
@@ -789,21 +1020,214 @@ static unsigned long long process_cpu_us(void) {
     return (filetime_to_u64(kernel) + filetime_to_u64(user)) / 10ull;   // 100 ns units
 }
 
+static void win_read_cpu_name(char* out, size_t size) {
+    void* advapi = library_open("advapi32.dll");
+    if (advapi == NULL)
+        return;
+    BwRegOpenKeyExA reg_open = NULL;
+    BwRegQueryValueExA reg_query = NULL;
+    BwRegCloseKey reg_close = NULL;
+    library_function(&reg_open, sizeof reg_open, library_symbol(advapi, "RegOpenKeyExA"));
+    library_function(&reg_query, sizeof reg_query, library_symbol(advapi, "RegQueryValueExA"));
+    library_function(&reg_close, sizeof reg_close, library_symbol(advapi, "RegCloseKey"));
+    if (reg_open != NULL && reg_query != NULL && reg_close != NULL) {
+        HKEY key = NULL;
+        if (reg_open(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", 0u, KEY_READ, &key) ==
+                ERROR_SUCCESS &&
+            key != NULL) {
+            char raw[128];
+            DWORD type = 0u;
+            DWORD bytes = (DWORD)(sizeof raw - 1);
+            if (reg_query(key, "ProcessorNameString", NULL, &type, (LPBYTE)raw, &bytes) == ERROR_SUCCESS &&
+                (type == REG_SZ || type == REG_EXPAND_SZ) && bytes > 0u) {
+                raw[bytes < sizeof raw ? bytes : sizeof raw - 1] = '\0';
+                bw_perf_trim_spaces(out, size, raw);
+            }
+            reg_close(key);
+        }
+    }
+    library_close(advapi);
+}
+
+static void win_sample_dxgi(BwPerfStats* s) {
+    if (!win_perf.dxgi_tried) {
+        win_perf.dxgi_tried = 1;
+        win_perf.dxgi_lib = library_open("dxgi.dll");
+        if (win_perf.dxgi_lib != NULL) {
+            library_function(&win_perf.create_factory1, sizeof win_perf.create_factory1,
+                             library_symbol(win_perf.dxgi_lib, "CreateDXGIFactory1"));
+        }
+    }
+    if (win_perf.create_factory1 != NULL) {
+        IDXGIFactory1* factory = NULL;
+        if (SUCCEEDED(win_perf.create_factory1(&kIidDxgiFactory1, (void**)&factory)) && factory != NULL) {
+            BwPerfDxgiProbe probes[16];
+            DXGI_ADAPTER_DESC1 descs[16];
+            int count = 0;
+            for (UINT i = 0u; i < 16u; ++i) {
+                IDXGIAdapter1* adapter = NULL;
+                const HRESULT hr = IDXGIFactory1_EnumAdapters1(factory, i, &adapter);
+                if (hr == DXGI_ERROR_NOT_FOUND)
+                    break;
+                if (FAILED(hr) || adapter == NULL)
+                    continue;
+                DXGI_ADAPTER_DESC1 desc;
+                memset(&desc, 0, sizeof desc);
+                if (SUCCEEDED(IDXGIAdapter1_GetDesc1(adapter, &desc))) {
+                    BwPerfDxgiProbe p;
+                    memset(&p, 0, sizeof p);
+                    p.is_software = (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0u;
+                    p.dedicated_bytes = (unsigned long long)desc.DedicatedVideoMemory;
+                    p.shared_bytes = (unsigned long long)desc.SharedSystemMemory;
+                    IDXGIAdapter3* adapter3 = NULL;
+                    if (SUCCEEDED(IDXGIAdapter1_QueryInterface(adapter, &kIidDxgiAdapter3, (void**)&adapter3)) &&
+                        adapter3 != NULL) {
+                        DXGI_QUERY_VIDEO_MEMORY_INFO local_info, nonlocal_info;
+                        memset(&local_info, 0, sizeof local_info);
+                        memset(&nonlocal_info, 0, sizeof nonlocal_info);
+                        if (SUCCEEDED(IDXGIAdapter3_QueryVideoMemoryInfo(adapter3, 0u, DXGI_MEMORY_SEGMENT_GROUP_LOCAL,
+                                                                         &local_info))) {
+                            p.has_local_usage = true;
+                            p.local_used_bytes = (unsigned long long)local_info.CurrentUsage;
+                            p.local_budget_bytes = (unsigned long long)local_info.Budget;
+                        }
+                        if (SUCCEEDED(IDXGIAdapter3_QueryVideoMemoryInfo(
+                                adapter3, 0u, DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL, &nonlocal_info))) {
+                            p.has_nonlocal_usage = true;
+                            p.nonlocal_used_bytes = (unsigned long long)nonlocal_info.CurrentUsage;
+                            p.nonlocal_budget_bytes = (unsigned long long)nonlocal_info.Budget;
+                        }
+                        IDXGIAdapter3_Release(adapter3);
+                    }
+                    probes[count] = p;
+                    descs[count] = desc;
+                    ++count;
+                }
+                IDXGIAdapter1_Release(adapter);
+            }
+            const int chosen = bw_perf_dxgi_adapter_choice(probes, count);
+            if (chosen >= 0) {
+                char utf8[256];
+                const int n = WideCharToMultiByte(CP_UTF8, 0u, descs[chosen].Description, -1, utf8,
+                                                  (int)sizeof utf8, NULL, NULL);
+                if (n > 0)
+                    bw_perf_trim_spaces(s->gpu_name, sizeof s->gpu_name, utf8);
+                win_perf.has_luid = 1;
+                win_perf.luid_high = (unsigned)descs[chosen].AdapterLuid.HighPart;
+                win_perf.luid_low = (unsigned)descs[chosen].AdapterLuid.LowPart;
+                const BwPerfGpuMemory mem = bw_perf_dxgi_memory(&probes[chosen]);
+                s->vram_used_mb = mem.used_mb;
+                s->vram_total_mb = mem.total_mb;
+                s->vram_shared = mem.shared;
+            }
+            IDXGIFactory1_Release(factory);
+        }
+    }
+    if (s->gpu_name[0] == '\0') {
+        float vk_vram = -1.f;
+        if (vulkan_device(s->gpu_name, sizeof s->gpu_name, &vk_vram) && s->vram_total_mb < 0.f && vk_vram > 0.f)
+            s->vram_total_mb = vk_vram;
+    }
+}
+
+static void win_sample_pdh(BwPerfStats* s) {
+    if (!win_perf.pdh_tried) {
+        win_perf.pdh_tried = 1;
+        win_perf.pdh_lib = library_open("pdh.dll");
+        if (win_perf.pdh_lib != NULL) {
+            BwPdhOpenQueryW pdh_open = NULL;
+            BwPdhAddEnglishCounterW pdh_add = NULL;
+            library_function(&pdh_open, sizeof pdh_open, library_symbol(win_perf.pdh_lib, "PdhOpenQueryW"));
+            library_function(&pdh_add, sizeof pdh_add, library_symbol(win_perf.pdh_lib, "PdhAddEnglishCounterW"));
+            library_function(&win_perf.pdh_collect, sizeof win_perf.pdh_collect,
+                             library_symbol(win_perf.pdh_lib, "PdhCollectQueryData"));
+            library_function(&win_perf.pdh_array, sizeof win_perf.pdh_array,
+                             library_symbol(win_perf.pdh_lib, "PdhGetFormattedCounterArrayW"));
+            library_function(&win_perf.pdh_close, sizeof win_perf.pdh_close,
+                             library_symbol(win_perf.pdh_lib, "PdhCloseQuery"));
+            if (pdh_open != NULL && pdh_add != NULL && win_perf.pdh_collect != NULL && win_perf.pdh_array != NULL &&
+                win_perf.pdh_close != NULL) {
+                if (pdh_open(NULL, 0u, &win_perf.pdh_query) == ERROR_SUCCESS && win_perf.pdh_query != NULL) {
+                    if (pdh_add(win_perf.pdh_query, L"\\GPU Engine(*engtype_3D)\\Utilization Percentage", 0u,
+                                &win_perf.pdh_gpu_counter) == ERROR_SUCCESS) {
+                        if (win_perf.pdh_collect(win_perf.pdh_query) == ERROR_SUCCESS)
+                            win_perf.pdh_primed = 1;
+                    } else {
+                        win_perf.pdh_close(win_perf.pdh_query);
+                        win_perf.pdh_query = NULL;
+                    }
+                }
+            }
+        }
+        return;
+    }
+    if (win_perf.pdh_query == NULL || win_perf.pdh_gpu_counter == NULL || win_perf.pdh_collect == NULL ||
+        win_perf.pdh_array == NULL)
+        return;
+    if (win_perf.pdh_collect(win_perf.pdh_query) != ERROR_SUCCESS)
+        return;
+    if (!win_perf.pdh_primed) {
+        win_perf.pdh_primed = 1;
+        return;
+    }
+    DWORD buf_size = 0u, item_count = 0u;
+    const PDH_STATUS first =
+        win_perf.pdh_array(win_perf.pdh_gpu_counter, PDH_FMT_DOUBLE, &buf_size, &item_count, NULL);
+    if (first != (PDH_STATUS)PDH_MORE_DATA || buf_size == 0u || item_count == 0u)
+        return;
+    const DWORD alloc_items = item_count;
+    PDH_FMT_COUNTERVALUE_ITEM_W* items = (PDH_FMT_COUNTERVALUE_ITEM_W*)malloc(buf_size);
+    double* matched = (double*)malloc((size_t)alloc_items * sizeof(double));
+    double* all = (double*)malloc((size_t)alloc_items * sizeof(double));
+    if (items != NULL && matched != NULL && all != NULL) {
+        if (win_perf.pdh_array(win_perf.pdh_gpu_counter, PDH_FMT_DOUBLE, &buf_size, &item_count, items) ==
+            ERROR_SUCCESS) {
+            const DWORD count = item_count < alloc_items ? item_count : alloc_items;
+            int matched_n = 0, all_n = 0;
+            for (DWORD i = 0u; i < count; ++i) {
+                const DWORD st = items[i].FmtValue.CStatus;
+                if (st != (DWORD)PDH_CSTATUS_VALID_DATA && st != (DWORD)PDH_CSTATUS_NEW_DATA)
+                    continue;
+                const double val = items[i].FmtValue.doubleValue;
+                all[all_n++] = val;
+                if (win_perf.has_luid && items[i].szName != NULL) {
+                    char name_utf8[256];
+                    if (WideCharToMultiByte(CP_UTF8, 0u, items[i].szName, -1, name_utf8, (int)sizeof name_utf8, NULL,
+                                            NULL) > 0 &&
+                        bw_perf_pdh_matches_luid(name_utf8, win_perf.luid_high, win_perf.luid_low)) {
+                        matched[matched_n++] = val;
+                    }
+                }
+            }
+            const float pct = matched_n > 0 ? bw_perf_gpu_engine_sum(matched, matched_n)
+                                            : bw_perf_gpu_engine_sum(all, all_n);
+            if (pct >= 0.f)
+                s->gpu_pct = pct;
+        }
+    }
+    free(all);
+    free(matched);
+    free(items);
+}
+
 static void sample_machine(unsigned long long now_ns) {
     BwPerfStats* s = &g.stats;
+    if (!named) {
+        named = 1;
+        win_read_cpu_name(s->cpu_name, sizeof s->cpu_name);
+    }
     FILETIME idle_time, kernel_time, user_time;
     const unsigned long long wall = machine.at_ns != 0ull ? now_ns - machine.at_ns : 0ull;
     if (GetSystemTimes(&idle_time, &kernel_time, &user_time)) {
         const unsigned long long idle = filetime_to_u64(idle_time);
-        const unsigned long long kernel = filetime_to_u64(kernel_time);   // busy and idle together
+        const unsigned long long kernel = filetime_to_u64(kernel_time);   // includes idle
         const unsigned long long total = kernel + filetime_to_u64(user_time);
-        if (machine.at_ns != 0ull && total > machine.cpu_total) {
-            const unsigned long long d_total = total - machine.cpu_total;
-            const unsigned long long d_busy = (kernel - idle) - (machine.cpu_busy - machine.cpu_idle);
-            s->cpu_total_pct = d_total != 0ull ? (float)(100.0 * (double)d_busy / (double)d_total) : 0.f;
+        if (machine.at_ns != 0ull) {
+            const float pct = bw_perf_cpu_delta_pct(total, idle, machine.cpu_total, machine.cpu_idle);
+            if (pct >= 0.f)
+                s->cpu_total_pct = pct;
         }
         machine.cpu_total = total;
-        machine.cpu_busy = kernel;
         machine.cpu_idle = idle;
     }
     const unsigned long long process_us = process_cpu_us();
@@ -820,12 +1244,385 @@ static void sample_machine(unsigned long long now_ns) {
     PROCESS_MEMORY_COUNTERS counters;
     if (K32GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof counters))
         s->ram_game_mb = (float)((double)counters.WorkingSetSize / 1048576.0);
+    win_sample_dxgi(s);
+    win_sample_pdh(s);
+    if (!win_perf.card_logged && machine.at_ns != 0ull && s->gpu_name[0] != '\0') {
+        win_perf.card_logged = 1;
+        fprintf(stderr, "[perf] panel card: \"%s\" (dxgi), %s %.0f/%.0f MB; busy %.0f%%\n", s->gpu_name,
+                s->vram_shared ? "shared" : "vram", s->vram_used_mb, s->vram_total_mb, s->gpu_pct);
+    }
+    machine.at_ns = now_ns;
+}
+
+#elif defined(__APPLE__) && (!defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE)
+// macOS: CPU and RAM from Mach and sysctl, and GPU model, utilization and
+// memory from IOAccelerator via dynamically loaded IOKit and CoreFoundation
+// so the host needs no extra framework link flags (#535).
+enum {
+    BW_CF_STRING_UTF8 = 0x08000100u,
+    BW_CF_NUMBER_SINT64 = 4,
+    BW_CF_NUMBER_DOUBLE = 13,
+};
+
+typedef void* (*BwIOServiceMatching)(const char*);
+typedef int (*BwIOServiceGetMatchingServices)(unsigned int, void*, unsigned int*);
+typedef unsigned int (*BwIOIteratorNext)(unsigned int);
+typedef int (*BwIOObjectRelease)(unsigned int);
+typedef const void* (*BwIORegistryEntryCreateCFProperty)(unsigned int, const void*, const void*, unsigned int);
+typedef int (*BwIORegistryEntryGetParentEntry)(unsigned int, const char*, unsigned int*);
+
+typedef const void* (*BwCFStringCreateWithCString)(const void*, const char*, unsigned int);
+typedef unsigned char (*BwCFStringGetCString)(const void*, char*, long, unsigned int);
+typedef unsigned long (*BwCFGetTypeID)(const void*);
+typedef unsigned long (*BwCFTypeIDFn)(void);
+typedef long (*BwCFDataGetLength)(const void*);
+typedef const unsigned char* (*BwCFDataGetBytePtr)(const void*);
+typedef const void* (*BwCFDictionaryGetValue)(const void*, const void*);
+typedef unsigned char (*BwCFNumberGetValue)(const void*, long, void*);
+typedef void (*BwCFRelease)(const void*);
+
+static struct {
+    int tried;
+    int ready;
+    void* iokit_lib;
+    void* cf_lib;
+    BwIOServiceMatching matching;
+    BwIOServiceGetMatchingServices get_services;
+    BwIOIteratorNext next;
+    BwIOObjectRelease release_obj;
+    BwIORegistryEntryCreateCFProperty create_prop;
+    BwIORegistryEntryGetParentEntry get_parent;
+    BwCFStringCreateWithCString cf_str;
+    BwCFStringGetCString cf_cstr;
+    BwCFGetTypeID cf_type;
+    BwCFTypeIDFn cf_str_type;
+    BwCFTypeIDFn cf_data_type;
+    BwCFTypeIDFn cf_dict_type;
+    BwCFTypeIDFn cf_num_type;
+    BwCFDataGetLength cf_data_len;
+    BwCFDataGetBytePtr cf_data_ptr;
+    BwCFDictionaryGetValue cf_dict_get;
+    BwCFNumberGetValue cf_num_get;
+    BwCFRelease cf_release;
+    int card_logged;
+} mac_io;
+
+static void reset_machine(void) { mac_io.card_logged = 0; }
+
+static int mac_load_iokit(void) {
+    if (mac_io.tried)
+        return mac_io.ready;
+    mac_io.tried = 1;
+    mac_io.iokit_lib = library_open("/System/Library/Frameworks/IOKit.framework/IOKit");
+    mac_io.cf_lib = library_open("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation");
+    if (mac_io.iokit_lib == NULL || mac_io.cf_lib == NULL) {
+        library_close(mac_io.iokit_lib);
+        library_close(mac_io.cf_lib);
+        mac_io.iokit_lib = mac_io.cf_lib = NULL;
+        return 0;
+    }
+    library_function(&mac_io.matching, sizeof mac_io.matching, library_symbol(mac_io.iokit_lib, "IOServiceMatching"));
+    library_function(&mac_io.get_services, sizeof mac_io.get_services,
+                     library_symbol(mac_io.iokit_lib, "IOServiceGetMatchingServices"));
+    library_function(&mac_io.next, sizeof mac_io.next, library_symbol(mac_io.iokit_lib, "IOIteratorNext"));
+    library_function(&mac_io.release_obj, sizeof mac_io.release_obj,
+                     library_symbol(mac_io.iokit_lib, "IOObjectRelease"));
+    library_function(&mac_io.create_prop, sizeof mac_io.create_prop,
+                     library_symbol(mac_io.iokit_lib, "IORegistryEntryCreateCFProperty"));
+    library_function(&mac_io.get_parent, sizeof mac_io.get_parent,
+                     library_symbol(mac_io.iokit_lib, "IORegistryEntryGetParentEntry"));
+    library_function(&mac_io.cf_str, sizeof mac_io.cf_str,
+                     library_symbol(mac_io.cf_lib, "CFStringCreateWithCString"));
+    library_function(&mac_io.cf_cstr, sizeof mac_io.cf_cstr, library_symbol(mac_io.cf_lib, "CFStringGetCString"));
+    library_function(&mac_io.cf_type, sizeof mac_io.cf_type, library_symbol(mac_io.cf_lib, "CFGetTypeID"));
+    library_function(&mac_io.cf_str_type, sizeof mac_io.cf_str_type,
+                     library_symbol(mac_io.cf_lib, "CFStringGetTypeID"));
+    library_function(&mac_io.cf_data_type, sizeof mac_io.cf_data_type,
+                     library_symbol(mac_io.cf_lib, "CFDataGetTypeID"));
+    library_function(&mac_io.cf_dict_type, sizeof mac_io.cf_dict_type,
+                     library_symbol(mac_io.cf_lib, "CFDictionaryGetTypeID"));
+    library_function(&mac_io.cf_num_type, sizeof mac_io.cf_num_type,
+                     library_symbol(mac_io.cf_lib, "CFNumberGetTypeID"));
+    library_function(&mac_io.cf_data_len, sizeof mac_io.cf_data_len, library_symbol(mac_io.cf_lib, "CFDataGetLength"));
+    library_function(&mac_io.cf_data_ptr, sizeof mac_io.cf_data_ptr,
+                     library_symbol(mac_io.cf_lib, "CFDataGetBytePtr"));
+    library_function(&mac_io.cf_dict_get, sizeof mac_io.cf_dict_get,
+                     library_symbol(mac_io.cf_lib, "CFDictionaryGetValue"));
+    library_function(&mac_io.cf_num_get, sizeof mac_io.cf_num_get, library_symbol(mac_io.cf_lib, "CFNumberGetValue"));
+    library_function(&mac_io.cf_release, sizeof mac_io.cf_release, library_symbol(mac_io.cf_lib, "CFRelease"));
+    mac_io.ready = mac_io.matching != NULL && mac_io.get_services != NULL && mac_io.next != NULL &&
+                   mac_io.release_obj != NULL && mac_io.create_prop != NULL && mac_io.get_parent != NULL &&
+                   mac_io.cf_str != NULL && mac_io.cf_cstr != NULL && mac_io.cf_type != NULL &&
+                   mac_io.cf_str_type != NULL && mac_io.cf_data_type != NULL && mac_io.cf_dict_type != NULL &&
+                   mac_io.cf_num_type != NULL && mac_io.cf_data_len != NULL && mac_io.cf_data_ptr != NULL &&
+                   mac_io.cf_dict_get != NULL && mac_io.cf_num_get != NULL && mac_io.cf_release != NULL;
+    if (!mac_io.ready) {
+        library_close(mac_io.iokit_lib);
+        library_close(mac_io.cf_lib);
+        mac_io.iokit_lib = mac_io.cf_lib = NULL;
+    }
+    return mac_io.ready;
+}
+
+static bool mac_cf_read_u64(const void* val, unsigned long long* out) {
+    if (val == NULL || out == NULL)
+        return false;
+    const unsigned long tid = mac_io.cf_type(val);
+    if (tid == mac_io.cf_num_type()) {
+        long long s64 = 0;
+        if (mac_io.cf_num_get(val, BW_CF_NUMBER_SINT64, &s64) && s64 >= 0) {
+            *out = (unsigned long long)s64;
+            return true;
+        }
+        double d = 0.0;
+        if (mac_io.cf_num_get(val, BW_CF_NUMBER_DOUBLE, &d) && d >= 0.0) {
+            *out = (unsigned long long)d;
+            return true;
+        }
+    } else if (tid == mac_io.cf_data_type()) {
+        const long len = mac_io.cf_data_len(val);
+        const unsigned char* bytes = mac_io.cf_data_ptr(val);
+        if (bytes != NULL && (len == 4 || len == 8)) {
+            unsigned long long v = 0ull;
+            for (long i = 0; i < len; ++i)
+                v |= ((unsigned long long)bytes[i]) << (8 * i);
+            *out = v;
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool mac_cf_read_string(const void* val, char* out, size_t size) {
+    if (val == NULL || out == NULL || size == 0)
+        return false;
+    const unsigned long tid = mac_io.cf_type(val);
+    char raw[128];
+    if (tid == mac_io.cf_str_type()) {
+        if (mac_io.cf_cstr(val, raw, (long)sizeof raw, BW_CF_STRING_UTF8)) {
+            bw_perf_trim_spaces(out, size, raw);
+            return out[0] != '\0';
+        }
+    } else if (tid == mac_io.cf_data_type()) {
+        const long len = mac_io.cf_data_len(val);
+        const unsigned char* bytes = mac_io.cf_data_ptr(val);
+        if (bytes != NULL && len > 0) {
+            const size_t n = (size_t)len < sizeof raw - 1 ? (size_t)len : sizeof raw - 1;
+            memcpy(raw, bytes, n);
+            raw[n] = '\0';
+            bw_perf_trim_spaces(out, size, raw);
+            return out[0] != '\0';
+        }
+    }
+    return false;
+}
+
+static bool mac_dict_u64(const void* dict, const char* key_name, unsigned long long* out) {
+    const void* key = mac_io.cf_str(NULL, key_name, BW_CF_STRING_UTF8);
+    if (key == NULL)
+        return false;
+    const void* val = mac_io.cf_dict_get(dict, key);
+    mac_io.cf_release(key);
+    return mac_cf_read_u64(val, out);
+}
+
+static unsigned long long mac_prop_u64(unsigned int entry, const char* key_name) {
+    const void* key = mac_io.cf_str(NULL, key_name, BW_CF_STRING_UTF8);
+    if (key == NULL)
+        return 0ull;
+    const void* val = mac_io.create_prop(entry, key, NULL, 0u);
+    mac_io.cf_release(key);
+    unsigned long long out = 0ull;
+    if (val != NULL) {
+        mac_cf_read_u64(val, &out);
+        mac_io.cf_release(val);
+    }
+    return out;
+}
+
+static void mac_sample_gpu(BwPerfStats* s, unsigned long long ram_total_bytes) {
+    if (!mac_load_iokit())
+        return;
+    void* match = mac_io.matching("IOAccelerator");
+    if (match == NULL)
+        return;
+    unsigned int iter = 0u;
+    if (mac_io.get_services(0u, match, &iter) != 0)
+        return;
+    const void* kModel = mac_io.cf_str(NULL, "model", BW_CF_STRING_UTF8);
+    const void* kStats = mac_io.cf_str(NULL, "PerformanceStatistics", BW_CF_STRING_UTF8);
+    int best_rank = -1;
+    char best_name[96] = {0};
+    float best_pct = -1.f;
+    BwPerfGpuMemory best_mem = {-1.f, -1.f, false};
+
+    unsigned int svc = 0u;
+    while ((svc = mac_io.next(iter)) != 0u) {
+        char name[96] = {0};
+        if (kModel != NULL) {
+            const void* model_prop = mac_io.create_prop(svc, kModel, NULL, 0u);
+            if (model_prop != NULL) {
+                mac_cf_read_string(model_prop, name, sizeof name);
+                mac_io.cf_release(model_prop);
+            }
+        }
+        unsigned long long vram_total_mb = mac_prop_u64(svc, "VRAM,totalMB");
+        if (vram_total_mb == 0ull || name[0] == '\0') {
+            unsigned int parent = 0u;
+            if (mac_io.get_parent(svc, "IOService", &parent) == 0 && parent != 0u) {
+                if (vram_total_mb == 0ull)
+                    vram_total_mb = mac_prop_u64(parent, "VRAM,totalMB");
+                if (name[0] == '\0' && kModel != NULL) {
+                    const void* pmodel = mac_io.create_prop(parent, kModel, NULL, 0u);
+                    if (pmodel != NULL) {
+                        mac_cf_read_string(pmodel, name, sizeof name);
+                        mac_io.cf_release(pmodel);
+                    }
+                }
+                mac_io.release_obj(parent);
+            }
+        }
+        float util_pct = -1.f;
+        bool has_vram_used = false, has_sys_used = false;
+        unsigned long long vram_used = 0ull, sys_used = 0ull;
+        if (kStats != NULL) {
+            const void* stats_prop = mac_io.create_prop(svc, kStats, NULL, 0u);
+            if (stats_prop != NULL && mac_io.cf_type(stats_prop) == mac_io.cf_dict_type()) {
+                unsigned long long busy = 0ull;
+                if (mac_dict_u64(stats_prop, "Device Utilization %", &busy) ||
+                    mac_dict_u64(stats_prop, "GPU Activity(%)", &busy)) {
+                    util_pct = busy > 100ull ? 100.f : (float)busy;
+                }
+                has_vram_used = mac_dict_u64(stats_prop, "vramUsedBytes", &vram_used);
+                has_sys_used = mac_dict_u64(stats_prop, "In use system memory", &sys_used) ||
+                               mac_dict_u64(stats_prop, "Alloc system memory", &sys_used);
+            }
+            if (stats_prop != NULL)
+                mac_io.cf_release(stats_prop);
+        }
+        const BwPerfGpuMemory mem = bw_perf_mac_gpu_memory(has_vram_used, vram_used, vram_total_mb, has_sys_used,
+                                                           sys_used, ram_total_bytes);
+        int rank = 0;
+        if (!mem.shared && mem.total_mb > 0.f)
+            rank = 3;
+        else if (util_pct >= 0.f || mem.total_mb > 0.f)
+            rank = 2;
+        else if (name[0] != '\0')
+            rank = 1;
+        if (rank > best_rank) {
+            best_rank = rank;
+            snprintf(best_name, sizeof best_name, "%s", name);
+            best_pct = util_pct;
+            best_mem = mem;
+        }
+        mac_io.release_obj(svc);
+    }
+    if (kModel != NULL)
+        mac_io.cf_release(kModel);
+    if (kStats != NULL)
+        mac_io.cf_release(kStats);
+    mac_io.release_obj(iter);
+
+    if (best_rank > 0) {
+        if (best_name[0] != '\0')
+            snprintf(s->gpu_name, sizeof s->gpu_name, "%s", best_name);
+        if (best_pct >= 0.f)
+            s->gpu_pct = best_pct;
+        if (best_mem.total_mb > 0.f) {
+            s->vram_total_mb = best_mem.total_mb;
+            s->vram_used_mb = best_mem.used_mb;
+            s->vram_shared = best_mem.shared;
+        }
+        if (!mac_io.card_logged) {
+            mac_io.card_logged = 1;
+            fprintf(stderr, "[perf] panel card: \"%s\" (iokit), %s %.0f/%.0f MB; busy %.0f%%\n",
+                    s->gpu_name[0] != '\0' ? s->gpu_name : "?", s->vram_shared ? "shared" : "vram", s->vram_used_mb,
+                    s->vram_total_mb, s->gpu_pct);
+        }
+    }
+}
+
+static void sample_machine(unsigned long long now_ns) {
+    BwPerfStats* s = &g.stats;
+    if (!named) {
+        named = 1;
+        char brand[128];
+        size_t len = sizeof brand;
+        if (sysctlbyname("machdep.cpu.brand_string", brand, &len, NULL, 0) == 0 && len > 0) {
+            brand[len < sizeof brand ? len : sizeof brand - 1] = '\0';
+            bw_perf_trim_spaces(s->cpu_name, sizeof s->cpu_name, brand);
+        }
+    }
+    const unsigned long long wall = machine.at_ns != 0ull ? now_ns - machine.at_ns : 0ull;
+    unsigned long long ram_total_bytes = 0ull;
+    {
+        uint64_t memsize = 0;
+        size_t len = sizeof memsize;
+        if (sysctlbyname("hw.memsize", &memsize, &len, NULL, 0) == 0 && memsize > 0u) {
+            ram_total_bytes = (unsigned long long)memsize;
+            s->ram_total_mb = (float)((double)ram_total_bytes / 1048576.0);
+        }
+    }
+    const mach_port_t host = mach_host_self();
+    natural_t cpu_count = 0u;
+    processor_info_array_t cpu_info = NULL;
+    mach_msg_type_number_t cpu_info_count = 0u;
+    if (host_processor_info(host, PROCESSOR_CPU_LOAD_INFO, &cpu_count, &cpu_info, &cpu_info_count) == KERN_SUCCESS &&
+        cpu_info != NULL) {
+        unsigned long long total = 0ull, idle = 0ull;
+        for (natural_t i = 0u; i < cpu_count; ++i) {
+            const integer_t* ticks = &cpu_info[i * CPU_STATE_MAX];
+            const unsigned long long u = (unsigned long long)(unsigned int)ticks[CPU_STATE_USER];
+            const unsigned long long sy = (unsigned long long)(unsigned int)ticks[CPU_STATE_SYSTEM];
+            const unsigned long long ni = (unsigned long long)(unsigned int)ticks[CPU_STATE_NICE];
+            const unsigned long long id = (unsigned long long)(unsigned int)ticks[CPU_STATE_IDLE];
+            total += u + sy + ni + id;
+            idle += id;
+        }
+        vm_deallocate(mach_task_self(), (vm_address_t)cpu_info, (vm_size_t)cpu_info_count * sizeof(integer_t));
+        if (machine.at_ns != 0ull) {
+            const float pct = bw_perf_cpu_delta_pct(total, idle, machine.cpu_total, machine.cpu_idle);
+            if (pct >= 0.f)
+                s->cpu_total_pct = pct;
+        }
+        machine.cpu_total = total;
+        machine.cpu_idle = idle;
+    }
+    vm_size_t page_size = 0;
+    vm_statistics64_data_t vm;
+    mach_msg_type_number_t vm_count = HOST_VM_INFO64_COUNT;
+    if (host_page_size(host, &page_size) == KERN_SUCCESS && page_size > 0 &&
+        host_statistics64(host, HOST_VM_INFO64, (host_info64_t)&vm, &vm_count) == KERN_SUCCESS) {
+        const unsigned long long used_bytes = bw_perf_mac_vm_used_bytes(
+            (unsigned long long)vm.internal_page_count, (unsigned long long)vm.purgeable_count,
+            (unsigned long long)vm.wire_count, (unsigned long long)vm.compressor_page_count,
+            (unsigned long long)page_size, ram_total_bytes);
+        if (used_bytes > 0ull)
+            s->ram_used_mb = (float)((double)used_bytes / 1048576.0);
+    }
+    mach_port_deallocate(mach_task_self(), host);
+
+    struct rusage ru;
+    if (getrusage(RUSAGE_SELF, &ru) == 0) {
+        const unsigned long long process_us =
+            (unsigned long long)ru.ru_utime.tv_sec * 1000000ull + (unsigned long long)ru.ru_utime.tv_usec +
+            (unsigned long long)ru.ru_stime.tv_sec * 1000000ull + (unsigned long long)ru.ru_stime.tv_usec;
+        if (machine.at_ns != 0ull && wall != 0ull)
+            s->cpu_game_pct = bw_perf_machine_percent(process_us, machine.cpu_process_us, wall);
+        machine.cpu_process_us = process_us;
+    }
+    task_vm_info_data_t tvm;
+    mach_msg_type_number_t tvm_count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&tvm, &tvm_count) == KERN_SUCCESS &&
+        tvm.phys_footprint > 0u) {
+        s->ram_game_mb = (float)((double)tvm.phys_footprint / 1048576.0);
+    }
+    mac_sample_gpu(s, ram_total_bytes);
     machine.at_ns = now_ns;
 }
 
 #else
-// A Mac's counters are not read yet: the panel shows the rate and the frame
-// times, and "-" for the machine.
+static void reset_machine(void) {}
 static void sample_machine(unsigned long long now_ns) { (void)now_ns; }
 
 #endif

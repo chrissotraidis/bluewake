@@ -10,6 +10,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -51,6 +52,69 @@ typedef struct {
 // Which probe's card the panel reports, or -1: the first with memory of its own (a
 // discrete card beside an APU), then the first that publishes the counters at all.
 int bw_perf_card_choice(const BwPerfCardProbe* probes, int count);
+
+// One Windows DXGI adapter as enumeration found it: software flag, dedicated
+// and shared memory pools, and QueryVideoMemoryInfo readings for local (VRAM
+// or carve-out) and non-local (shared system) segments (#535).
+typedef struct {
+    bool is_software;
+    unsigned long long dedicated_bytes;
+    unsigned long long shared_bytes;
+    unsigned long long local_used_bytes;
+    unsigned long long local_budget_bytes;
+    unsigned long long nonlocal_used_bytes;
+    unsigned long long nonlocal_budget_bytes;
+    bool has_local_usage;
+    bool has_nonlocal_usage;
+} BwPerfDxgiProbe;
+
+// Resolved GPU memory for the panel: MB used and total (negative when
+// unavailable), and whether it is shared system memory (APU / unified).
+typedef struct {
+    float used_mb;
+    float total_mb;
+    bool shared;
+} BwPerfGpuMemory;
+
+// Pick the best hardware DXGI adapter (largest dedicated VRAM first, then
+// largest shared pool), or -1 if no hardware adapter is present.
+int bw_perf_dxgi_adapter_choice(const BwPerfDxgiProbe* probes, int count);
+
+// Resolve dedicated VRAM vs shared GPU memory for a chosen DXGI adapter.
+// Integrated GPUs (dedicated carve-out <= 512 MiB) report shared memory as SHARED.
+BwPerfGpuMemory bw_perf_dxgi_memory(const BwPerfDxgiProbe* probe);
+
+// Match a Windows PDH GPU Engine instance name against a DXGI adapter LUID
+// ("luid_0xHHHHHHHH_0xLLLLLLLL", case-insensitive).
+bool bw_perf_pdh_matches_luid(const char* instance_name, unsigned high_part, unsigned low_part);
+
+// Sum valid non-negative GPU 3D engine utilization samples (clamped to 0..100),
+// or -1 when no valid sample is present.
+float bw_perf_gpu_engine_sum(const double* values, int count);
+
+// System CPU busy percentage from two (total, idle) tick snapshots, or -1
+// when the counter did not advance or wrapped backwards.
+float bw_perf_cpu_delta_pct(unsigned long long total_now, unsigned long long idle_now,
+                            unsigned long long total_prev, unsigned long long idle_prev);
+
+// macOS used RAM in bytes from Mach VM counters (internal - purgeable +
+// wired + compressed), safely clamped to total_bytes.
+unsigned long long bw_perf_mac_vm_used_bytes(unsigned long long internal_pages,
+                                             unsigned long long purgeable_pages,
+                                             unsigned long long wired_pages,
+                                             unsigned long long compressed_pages,
+                                             unsigned long long page_size,
+                                             unsigned long long total_bytes);
+
+// macOS GPU memory resolution: dedicated VRAM when the accelerator reports a
+// non-zero dedicated total, otherwise unified/shared system memory.
+BwPerfGpuMemory bw_perf_mac_gpu_memory(bool has_vram_used, unsigned long long vram_used_bytes,
+                                       unsigned long long vram_total_mb, bool has_sys_used,
+                                       unsigned long long sys_used_bytes,
+                                       unsigned long long system_ram_bytes);
+
+// Copy src into dst, stripping leading and trailing ASCII whitespace.
+void bw_perf_trim_spaces(char* dst, size_t dst_size, const char* src);
 
 // A stored setting ("off", "fps", "full") as the mode, and the mode as it is stored.
 int bw_perf_mode_of(const char* value);
