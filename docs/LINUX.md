@@ -481,3 +481,13 @@ and `-mllvm -large-interval-freq-threshold=10` (the two superlinear passes), the
 flags the Windows builder uses, and then applies the certified native accelerators,
 fixed CPU/RAM, direct calls, gather pipe and a locally trained PGO profile — the
 pipeline that reaches 30 FPS (see docs/PERFORMANCE_OPTIMIZATIONS.md).
+
+## Preparing iOS module sources on Linux
+
+When `scripts/builder/padmint.py` invokes `scripts/linux/build.py --module-sources`
+(or `--source-only`), the builder configures `linux/CMakeLists.txt` with
+`-DBLUEWAKE_LINUX_EXTRACTOR_ONLY=ON` so only `bluewake_disc_extract` and `dolrecomp`
+are built, skipping Aurora, Dawn, SDL3, `pkg-config`, `ld.lld`, `llvm-profdata`, and
+x86-64 `-march` checks. This allows iOS module source preparation on both x86-64 and
+ARM64 Linux hosts using only Git, CMake 3.25+, Ninja, Python 3.10+, and a host C/C++
+compiler.

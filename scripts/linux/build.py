@@ -372,13 +372,37 @@ class Builder:
                                        stderr=subprocess.DEVNULL).strip()
 
     # --- 1 tools -----------------------------------------------------
+    def extractor_only_mode(self):
+        return bool(getattr(self.args, "module_sources", False) or getattr(self.args, "source_only", False))
+
     def check_tools(self):
         if platform.system() != "Linux":
             die("this builder is for Linux; on Windows use scripts/windows/build.py")
-        if platform.machine().lower() not in ("x86_64", "amd64"):
+        machine = platform.machine().lower()
+        extractor_only = self.extractor_only_mode()
+        if extractor_only:
+            if machine not in ("x86_64", "amd64", "aarch64", "arm64"):
+                die(f"an x86-64 or ARM64 Linux PC is required (this is {platform.machine()})")
+        elif machine not in ("x86_64", "amd64"):
             die(f"an x86-64 Linux PC is required (this is {platform.machine()})")
         if sys.version_info < (3, 10):
             die("Python 3.10 or newer is required")
+        if extractor_only:
+            for tool in ("git", "cmake", "ninja"):
+                if shutil.which(tool) is None:
+                    die(f"missing {tool}: install Git, CMake 3.25+ and Ninja")
+            version = subprocess.check_output(["cmake", "--version"], text=True).split()[2]
+            if tuple(int(x) for x in version.split(".")[:2]) < (3, 25):
+                die(f"CMake 3.25 or newer is required (found {version})")
+            cc = shutil.which("cc") or shutil.which("clang") or shutil.which("gcc")
+            cxx = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
+            if cc is None or cxx is None:
+                die("missing a host C/C++ compiler for DolRecomp and the disc extractor "
+                    "(for example: sudo apt install build-essential)")
+            print(f"{Path(cc).name}; cmake {version}; ninja "
+                  f"{subprocess.check_output(['ninja', '--version'], text=True).strip()}; "
+                  f"{self.args.jobs} jobs ({platform.machine()}, module sources)")
+            return
         for tool in ("git", "cmake", "ninja", "pkg-config", "clang++", "ld.lld"):
             if shutil.which(tool) is None:
                 die(f"missing {tool}: install the Linux build dependencies listed in docs/LINUX.md "
@@ -528,7 +552,7 @@ int main(void) {{
                  ninja=True)
         return build / "dolrecomp"
 
-    def configure_app(self, build=None):
+    def configure_app(self, build=None, *, extractor_only=False):
         """The app (host) build: Aurora on Dawn (Vulkan/OpenGL) with vendored SDL3,
         compiled with clang at the same CPU level as the game module (the FIFO
         worker's matrix work for Smooth Motion needs AVX2 and FMA to keep up).
@@ -536,7 +560,17 @@ int main(void) {{
         --appimage builds the app as Linux CI does: LLVM libc++, which the AppImage carries, and Dawn
         built from source with it. The prebuilt Dawn package is compiled against libstdc++, so an app
         linked with it needs the player's own libstdc++ (GLIBCXX_*), which check_appimage_abi.py
-        rejects. It has its own build folder, so a folder build keeps the faster prebuilt Dawn."""
+        rejects. It has its own build folder, so a folder build keeps the faster prebuilt Dawn.
+
+        extractor_only builds only bluewake_disc_extract without Aurora, Dawn, SDL3 or x86-64
+        tuning flags, so --module-sources and --source-only work on both x86-64 and ARM64 Linux."""
+        if extractor_only:
+            self.app_build = build or self.out / "extractor"
+            self.run("app-configure", [
+                "cmake", "-S", ROOT / "linux", "-B", self.app_build, "-G", "Ninja",
+                "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=OFF",
+                "-DBLUEWAKE_LINUX_EXTRACTOR_ONLY=ON"])
+            return
         appimage = getattr(self.args, "appimage", False)
         self.app_build = build or self.out / ("app-appimage" if appimage else "app")
         cxx_flags = f"-march={self.args.march} -g"
@@ -1351,7 +1385,7 @@ int main(void) {{
             return
         step("4/10 extract the game from the disc")
         self.dolrecomp = self.build_dolrecomp()
-        self.configure_app()
+        self.configure_app(extractor_only=self.extractor_only_mode())
         game = self.out / "game"
         stamp = self.out / "game.json"
         key = {"iso": str(self.iso), "size": self.iso.stat().st_size, "mtime": self.iso.stat().st_mtime_ns,

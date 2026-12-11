@@ -29,9 +29,21 @@ set(GXRUNTIME_DIR ${BLUEWAKE_RECOMPCORE}/GXRuntime)
 set(BLUEWAKE_HOST_SRC ${BLUEWAKE_REPO_ROOT}/runtime/host/src)
 
 option(BLUEWAKE_LINUX_DEVELOPER_TRACING "Compile BLUEWAKE_TRACE_* probes into the host" OFF)
+option(BLUEWAKE_LINUX_EXTRACTOR_ONLY "Build only the disc extractor, without the desktop renderer" OFF)
 option(BLUEWAKE_LINUX_REGRESSION_TESTS "Build source-only Linux host regressions" OFF)
 
 add_compile_options("-ffile-prefix-map=${BLUEWAKE_REPO_ROOT}/=")
+
+# Tools the builder runs on the player's disc.
+add_executable(bluewake_disc_extract
+    ${BLUEWAKE_REPO_ROOT}/scripts/ios/disc_extract.c
+    ${BLUEWAKE_REPO_ROOT}/apple/ios/src/disc_import.c)
+target_include_directories(bluewake_disc_extract PRIVATE ${BLUEWAKE_REPO_ROOT}/apple/ios/src)
+
+# Module preparation needs the same extractor, without configuring Dawn or SDL.
+if(BLUEWAKE_LINUX_EXTRACTOR_ONLY)
+    return()
+endif()
 
 add_subdirectory(${GXRUNTIME_DIR} gxruntime_build EXCLUDE_FROM_ALL)
 
@@ -176,12 +188,6 @@ add_library(bluewake_dsp_adapter STATIC
 target_link_libraries(bluewake_dsp_adapter PUBLIC bluewake_dsp_donor)
 target_compile_definitions(bluewake PRIVATE BLUEWAKE_HAS_DSP_ADAPTER=1)
 target_link_libraries(bluewake PRIVATE bluewake_dsp_adapter)
-
-# Tools the builder runs on the player's disc.
-add_executable(bluewake_disc_extract
-    ${BLUEWAKE_REPO_ROOT}/scripts/ios/disc_extract.c
-    ${BLUEWAKE_REPO_ROOT}/apple/ios/src/disc_import.c)
-target_include_directories(bluewake_disc_extract PRIVATE ${BLUEWAKE_REPO_ROOT}/apple/ios/src)
 
 if(BLUEWAKE_LINUX_REGRESSION_TESTS)
     enable_testing()
