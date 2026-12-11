@@ -859,7 +859,23 @@ final class Overlay extends FrameLayout implements TouchControlsView.Listener, M
 
     private MenuView.Item modsMenu() {
         int pack = countPackFiles();
-        String packDetail = pack > 0 ? pack + " textures installed" : "No pack installed yet";
+        long loaded = -1;
+        try {
+            loaded = Shell.nativeTexturePackReplacements();
+        } catch (UnsatisfiedLinkError ignored) {
+            // Before libmain.so is loaded.
+        }
+        boolean launchedPack = Boolean.TRUE.equals(launchMods.get(Settings.MOD_HD_TEXTURES));
+        String packDetail;
+        if (launchedPack && loaded > 0) {
+            packDetail = pack > 0 ? loaded + " loaded (" + pack + " installed)" : loaded + " loaded";
+        } else if (launchedPack && loaded == 0) {
+            packDetail = pack > 0
+                    ? "None loaded (" + pack + (pack == 1 ? " file" : " files") + ", none matching)"
+                    : "None loaded (no pack installed)";
+        } else {
+            packDetail = pack > 0 ? pack + (pack == 1 ? " texture installed" : " textures installed") : "No pack installed yet";
+        }
         List<MenuView.Item> children = new ArrayList<>();
         // Wind Waker HD textures first, as in the iPhone app and the desktop menus (#314).
         children.add(MenuView.Item.inline("Wind Waker HD Textures", new ArrayList<>(Arrays.asList(

@@ -54,9 +54,11 @@ each part does.
 (3× resolution, about 530 MB of PNG files) fits comfortably; the full-size PC builds need several GB of
 memory. Copy the folder of `tex1_…` images (in Hypatia's pack, the `GZL` folder) into
 `Load/Textures/GZLE01`, turn on *HD Textures* and restart. Subfolders are searched, `_mipN`
-sidecar mipmaps are used, and PNG and DDS files both work. The menu shows how many textures it found. On the desktop, **Choose texture pack folder…** uses a
-pack where it is, with nothing copied, and the line under the count says how many the renderer loaded when BlueWake
-started (none, in red, when no file is named like a GZLE01 texture).
+sidecar mipmaps are used, and PNG and DDS files both work. Once started with a pack on, the menu shows how many
+textures the renderer actually loaded alongside the on-disk count (including on iPhone, iPad and Android). On the
+desktop, **Choose texture pack folder…** uses a pack where it is, with nothing copied: the status line is green when
+the renderer loaded replacements from the active folder, amber while a newly chosen folder waits for the next launch,
+red when the folder is empty or 0 textures loaded (with why), and grey when off.
 
 Two switches under it, on Mac, Linux and Windows, both off until turned on and both for the next launch:
 
