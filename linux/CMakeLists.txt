@@ -341,6 +341,10 @@ if(BLUEWAKE_LINUX_REGRESSION_TESTS)
     target_compile_features(bluewake_settings_table_test PRIVATE cxx_std_20)
     add_test(NAME bluewake_settings_table_test COMMAND bluewake_settings_table_test)
 
+    add_executable(bluewake_texture_pack_status_test ${BLUEWAKE_REPO_ROOT}/tests/texture_pack_status_test.cpp)
+    target_compile_features(bluewake_texture_pack_status_test PRIVATE cxx_std_20)
+    add_test(NAME bluewake_texture_pack_status_test COMMAND bluewake_texture_pack_status_test)
+
     add_executable(bluewake_settings_file_test ${BLUEWAKE_REPO_ROOT}/tests/settings_file_test.cpp)
     target_compile_features(bluewake_settings_file_test PRIVATE cxx_std_20)
     target_include_directories(bluewake_settings_file_test PRIVATE ${GXRUNTIME_DIR}/graphics/aurora/include)
