@@ -192,25 +192,35 @@ AppImage out as `/mnt/c/BlueWake-private/BlueWake-v0.14.0-linux-x86_64.AppImage`
 
 ## Results
 
-To be filled in by the Windows build agent.
+CHRIS-MINI, Windows 11, Ryzen 7 5700U with integrated Radeon graphics. The desktop candidate uses the build 16 freeze plus the keyboard repair from [#703](https://github.com/chrissotraidis/bluewake/pull/703). Earlier build 16 observations below are labeled separately. Both hands-on checks remain open.
 
 | | |
 | --- | --- |
-| Commit built | |
-| Build time, jobs, clang, RecompCore, provenance, mod variants | |
-| Module SHA-256 | |
-| Speed: 0.13.0 and 0.14.0 per stop, checkpoints | |
-| a. Start, look and defaults unchanged | |
-| b. Wind Waker desktop menu (#618) | |
-| c. Mods › HUD and Dynamic HUD (#695) | |
-| d. Render resolution 5x/6x/8x (#680) | |
-| e. Art fixes (#584) | |
-| f. Full keyboard remapping (#686, #692) | |
-| g. Texture pack menu load status (#696) | |
-| h. F9 full performance panel on Windows APU (#697) | |
-| i. Quit stability with Smooth Motion (#685) | |
-| j. RecompLauncher packaging & `RECOMPLAUNCHER_DATA` (#694) | |
-| k. Controller save states & bomb/dialogue right-stick fix (#687, #691) | |
-| l. Distance blur starts arrow/D-pad step (#651) | |
-| Zip SHA-256, uploaded to the v0.14.0 draft | |
-| AppImage: build time, clang, audit line, headless start, SHA-256, uploaded | |
+| Commit built | `884b1d8dc137cf36ab14db37888144c980e230f2`, clean checkout, version 0.14.0 build 16. Its only source change from `e90ebaca` is the keyboard fix. The later Picto Box runtime change is outside this candidate. |
+| Build time, jobs, clang, RecompCore, provenance, mod variants | 1h 39m 42s, six jobs, clang 22.1.3, RecompCore `a91a816ad7`. The receipt records FP checks, direct-gate training and local training. Better Wind Waker, moduleart and the widescreen variants built. The HUD options were exercised in play. |
+| Module SHA-256 | `072b44496002ee017b4ae238ba806fa2840b7dc83d8a40cdc5cf4af1fd144fe4`, verified against the build receipt. |
+| Speed: 0.13.0 and 0.14.0 per stop, checkpoints | All five stops loaded in all four runs. All 31 guest checkpoints matched across versions, including CPU cycles, MEM1, MEM2 and aliases. See the per-stop means below. |
+| a. Start, look and defaults unchanged | D3D12, draw fusion and direct-call gate on. Movement and camera input at Outset. All five default captures were byte-identical to 0.13.0 build 15. Zero fatal lines. |
+| b. Wind Waker desktop menu (#618) | F1 opened and closed on the candidate. On the original build 16, inspected all five tabs, the HD look pane, stitched panel, wooden tab bar, gold first-row highlight and cream note area in normal and narrow windows. |
+| c. Mods › HUD and Dynamic HUD (#695) | Each individual setting changed pixels only in its corner. The lower-left setting uses 1 for Map only (D-pad cross removed) and 2 for Hidden (whole minimap removed). Dynamic HUD changed from visible to faded during the sampled run. No fatal lines. |
+| d. Render resolution 5x/6x/8x (#680) | Fresh candidate rendered five 5x Outset captures, exited 0 and had zero fatal lines. Original build 16 menu showed 5x, 6x and 8x. The 5x setting survived restart and produced a 3200×2400 game image. |
+| e. Art fixes (#584) | Phantom Ganon 2 warp reached KATA_RM room 26. With art fixes off, five captures matched 0.13.0 byte-for-byte. With art fixes on, moduleart loaded four chunks and the run exited 0 with zero fatal lines. |
+| f. Full keyboard remapping (#686, #692) | Passed on the fresh candidate. An invalid saved binding cleared GameCube A. Swap exchanged the B/X bindings, Clear removed the conflicting binding, both changes persisted across sessions, and Reset restored defaults. Original build 16 had crashed on Swap. |
+| g. Texture pack menu load status (#696) | On original build 16, the Mods tab showed red for an empty folder and for one nonmatching PNG, amber after choosing a new folder, and green after one synthetic replacement registered. The fresh candidate also started with the registered test pack. |
+| h. F9 full performance panel on Windows APU (#697) | The unpacked candidate showed the full F9 panel with CPU/GPU labels, both model names and VRAM. DXGI reported 51% GPU busy and 618/3056 MB. On original build 16 the panel also showed live numeric CPU and GPU percentages. |
+| i. Quit stability with Smooth Motion (#685) | Five fresh candidate sessions with Smooth Motion on. F1 opened and closed in each session. All five Quit the game actions exited 0 with zero fatal lines and no nonempty crash reports. |
+| j. RecompLauncher packaging & `RECOMPLAUNCHER_DATA` (#694) | Launched the extracted ZIP using only RECOMPLAUNCHER_DATA for the data folder plus --disc. Shader caches, settings, card, state and logs were in the selected folder. F5 saved and F8 restored 161 fields, zero missing or mismatched. Clean menu quit. Direct launch tested, launcher UI untested. |
+| k. Controller save states & bomb/dialogue right-stick fix (#687, #691) | Not checked with a physical controller. |
+| l. Distance blur starts arrow/D-pad step (#651) | Hands-on arrow/D-pad check still open. |
+| Zip SHA-256, uploaded to the v0.14.0 draft | `ddce4f40d325e15ea07db537a9b109006ef9447af31b052bd9965aa22f1f703c`. Staged locally. All 40 members passed CRC and byte comparison against the stock packager output. Removed the common BlueWake/ wrapper so recomplauncher.json and BlueWake.exe are at the literal archive root. Manifest and stage names match the repository. |
+| AppImage: build time, clang, audit line, headless start, SHA-256, uploaded | Native WSL build in progress. |
+
+Mean game frames per second from the isolated 0.13.0 / 0.14.0 / 0.14.0 / 0.13.0 tour.
+
+| Stop | 0.13.0 | 0.14.0 | Change |
+| --- | ---: | ---: | ---: |
+| Outset | 61.764 | 63.504 | +2.82% |
+| Windfall | 66.261 | 67.425 | +1.76% |
+| Dragon Roost Cavern | 84.869 | 86.611 | +2.05% |
+| Forest Haven | 57.615 | 58.076 | +0.80% |
+| sea by the Fortress | 66.681 | 67.432 | +1.13% |
