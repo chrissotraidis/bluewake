@@ -212,8 +212,8 @@ CHRIS-MINI, Windows 11, Ryzen 7 5700U with integrated Radeon graphics. The deskt
 | j. RecompLauncher packaging & `RECOMPLAUNCHER_DATA` (#694) | Launched the extracted ZIP using only RECOMPLAUNCHER_DATA for the data folder plus --disc. Shader caches, settings, card, state and logs were in the selected folder. F5 saved and F8 restored 161 fields, zero missing or mismatched. Clean menu quit. Direct launch tested, launcher UI untested. |
 | k. Controller save states & bomb/dialogue right-stick fix (#687, #691) | Not checked with a physical controller. |
 | l. Distance blur starts arrow/D-pad step (#651) | Hands-on arrow/D-pad check still open. |
-| Zip SHA-256, uploaded to the v0.14.0 draft | `ddce4f40d325e15ea07db537a9b109006ef9447af31b052bd9965aa22f1f703c`. Staged locally. All 40 members passed CRC and byte comparison against the stock packager output. Removed the common BlueWake/ wrapper so recomplauncher.json and BlueWake.exe are at the literal archive root. Manifest and stage names match the repository. |
-| AppImage: build time, clang, audit line, headless start, SHA-256, uploaded | Native WSL build in progress. |
+| Zip SHA-256, uploaded to the v0.14.0 draft | `ddce4f40d325e15ea07db537a9b109006ef9447af31b052bd9965aa22f1f703c`. Uploaded to the existing draft. GitHub SHA-256 matches. All 40 members passed CRC and byte comparison against the stock packager output. Removed the common BlueWake/ wrapper so recomplauncher.json and BlueWake.exe are at the literal archive root. Manifest and stage names match the repository. |
+| AppImage: build time, clang, audit line, headless start, SHA-256, uploaded | 2h 05m 47s on native WSL ext4, six jobs, clang 22.1.8, RecompCore `a91a816ad7`. Audit passed twice: 14 ELF files, maximum GLIBC_2.38, no private game files. The SquashFS root manifest matched the repository byte-for-byte. From an empty data folder, the app reached title-ready at retrace 328, with gate on, exit 0 and zero fatal lines. SHA-256 `579f94923b6d69a4a546f474f4bf9efe386121071b70997e6835d6fb5d1950c6` matches the uploaded draft asset. |
 
 Mean game frames per second from the isolated 0.13.0 / 0.14.0 / 0.14.0 / 0.13.0 tour.
 
@@ -224,3 +224,5 @@ Mean game frames per second from the isolated 0.13.0 / 0.14.0 / 0.14.0 / 0.13.0 
 | Dragon Roost Cavern | 84.869 | 86.611 | +2.05% |
 | Forest Haven | 57.615 | 58.076 | +0.80% |
 | sea by the Fortress | 66.681 | 67.432 | +1.13% |
+
+The draft held five downloads after the desktop uploads. Its target and the three Apple/source files still corresponded to the original freeze. The Mac hand-off includes confirming the replacement freeze, aligning all five downloads and the target, the maintainer release gate, the PadMint checks and the final SHA256SUMS. The release remains a draft.
