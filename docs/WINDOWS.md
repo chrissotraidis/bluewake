@@ -1,7 +1,7 @@
 # BlueWake on Windows
 
-**Most players should download the ready-made Windows build** from the [Releases page](https://github.com/chrissotraidis/bluewake/releases/latest): unpack it,
-run `BlueWake.exe` and choose your own disc image (`.iso` or `.gcm`).
+Download `BlueWake-v0.14.0-windows-x64.zip` from the [latest release](https://github.com/chrissotraidis/bluewake/releases/latest).
+Unpack the whole ZIP, run `BlueWake.exe` and choose your own disc image (`.iso` or `.gcm`).
 
 If your browser or Windows says the download is a virus, see
 [If Windows says it's a virus](#if-windows-says-its-a-virus).
@@ -17,8 +17,7 @@ point in place of the iOS app shell.
 
 ## Status
 
-Windows is BlueWake's ready-made download. Since 0.5.0 (October 5) every Windows release is built from `main`
-on a maintainer's PC from their own disc, checked there, and published by Chris; the latest is 0.13.0. What each
+Chris builds and checks the Windows ZIP on his PC using his own disc. What each
 build was checked for, and what still needs a Windows PC, is in [Windows tasks](WINDOWS_TASKS.md); the release
 records are `docs/status/WINDOWS_BUILD_*.md`. The CI host build and its tests run on every pull request. The
 early history of the port (Elliott Tate's `windows-release` commits and the October 1 to 4 CI runs) is in
@@ -164,7 +163,10 @@ also under **Controls**: when enabled, hold the right-stick click and move that 
 enters or leaves first person. The mouse turns the game's own camera around Link and tilts it, and a left click is A; a
 cutscene, door, Z-target or first-person view takes the camera back.
 **Controls › Mouse button mapping** sets what the left, middle, right and side buttons press, and **Keyboard mapping**
-changes the GameCube buttons' keys. A controller SDL doesn't
+lets you reassign buttons, both sticks, the D-pad, Jump and Sprint. If the key is taken, **Swap** exchanges
+the two bindings when both have keys. **Clear** gives the key to the new control and leaves the old one unbound.
+
+A controller SDL doesn't
 recognise works once its mapping is in a `gamecontrollerdb.txt` (from
 [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB)) beside your saves; the session log's
 `[pad] N controller mappings` line shows it was read.

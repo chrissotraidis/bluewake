@@ -17,7 +17,7 @@
 
 **The Legend of Zelda: The Wind Waker on iPhone, iPad, Mac, Windows, Linux and Android, running a static recompilation of the GameCube original.**
 BlueWake adds touch controls with a layout editor, controller and keyboard
-support with remapping, render resolution up to 4×, mods such as widescreen, HD
+support with remapping, render resolution up to 8×, mods such as widescreen, HD
 texture packs and Better Wind Waker, and the experimental Smooth Motion.
 
 BlueWake translates the game's PowerPC code ahead of time with
@@ -58,7 +58,7 @@ On Mac, iPhone, iPad, Apple TV and Android, the app you build contains code tran
 
 ### Windows
 
-1. Download [`BlueWake-v0.13.0-windows-x64.zip`](https://github.com/chrissotraidis/bluewake/releases/download/v0.13.0/BlueWake-v0.13.0-windows-x64.zip)
+1. Download [`BlueWake-v0.14.0-windows-x64.zip`](https://github.com/chrissotraidis/bluewake/releases/download/v0.14.0/BlueWake-v0.14.0-windows-x64.zip)
    from the [latest release](https://github.com/chrissotraidis/bluewake/releases/latest). It is ready to play,
    with no PadMint or Mac needed.
 2. Unpack the whole ZIP and run `BlueWake.exe`.
@@ -71,7 +71,7 @@ yet. To build it yourself from your disc, see [BlueWake on Windows](docs/WINDOWS
 
 ### Linux
 
-1. Download [`BlueWake-v0.13.0-linux-x86_64.AppImage`](https://github.com/chrissotraidis/bluewake/releases/download/v0.13.0/BlueWake-v0.13.0-linux-x86_64.AppImage)
+1. Download [`BlueWake-v0.14.0-linux-x86_64.AppImage`](https://github.com/chrissotraidis/bluewake/releases/download/v0.14.0/BlueWake-v0.14.0-linux-x86_64.AppImage)
    from the [latest release](https://github.com/chrissotraidis/bluewake/releases/latest). It is ready to play,
    and built to run on SteamOS too.
 2. Make it executable (`chmod +x`, or Properties › Permissions in the Deck's desktop mode) and run it.
@@ -120,13 +120,15 @@ This writes `build/macos/packaged/BlueWake.app`, which you can move anywhere. Sa
 
 ## Current status
 
-BlueWake 0.13.0 is the current release.
+[BlueWake 0.14.0](https://github.com/chrissotraidis/bluewake/releases/tag/v0.14.0) adds a new desktop
+settings menu. Press **F1** to remap keys under **Controls** or choose a render resolution under **Display**.
+With Better Wind Waker enabled, open **Mods › HUD** to hide individual corners or turn on **Dynamic HUD**.
 
 - **Tested:** the opening and prologue, Outset Island, sailing the Great Sea, Windfall, a late-game
   Hyrule save, menus, and saving and reloading with the game's own memory card. Later dungeons and
   boss fights are largely untested, so please [report](#report-a-problem) what you find there.
 - **Works:** touch controls with a layout editor, controllers and keyboards with button remapping, an
-  FPS display, render resolution up to 4×, 16× anisotropic filtering, aspect ratio, save backup and
+  FPS display, render resolution up to 8×, 16× anisotropic filtering, aspect ratio, save backup and
   restore, Report a Problem, and the mods in the FAQ below.
 
 | Device | Developer build |
