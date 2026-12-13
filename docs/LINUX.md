@@ -5,6 +5,8 @@ from your own disc and play it on Linux. This is the same game as the Windows
 build: a native host, the translated game module, and the DSP, packaged as a
 folder you run with `./bluewake`.
 
+For the ready-made download, skip to [Run the AppImage](#run-the-appimage) or [Steam Deck](#steam-deck).
+
 ## Choose a build method
 
 BlueWake offers two ways to produce the same Linux app. Use the **container
@@ -329,17 +331,17 @@ it under the Linux release exception, after it passes the release asset check:
 
 ### Run the AppImage
 
-The [latest release](https://github.com/chrissotraidis/bluewake/releases/latest) has a ready-made AppImage
-(`BlueWake-v0.13.0-linux-x86_64.AppImage` in 0.13.0); these steps work for it and for one you built.
+Download `BlueWake-v0.14.0-linux-x86_64.AppImage` from the [latest release](https://github.com/chrissotraidis/bluewake/releases/latest).
+Run these commands in the download folder. If you built your own AppImage, substitute its filename.
 
 1. Make the AppImage executable (you only need to do this once):
 
-       chmod +x BlueWake-x86_64.AppImage
+       chmod +x BlueWake-v0.14.0-linux-x86_64.AppImage
 
 2. Double-click or run the AppImage. If BlueWake does not have a usable
    remembered disc, it opens the graphical setup automatically:
 
-       ./BlueWake-x86_64.AppImage
+       ./BlueWake-v0.14.0-linux-x86_64.AppImage
 
 3. In **BlueWake Setup**:
 
@@ -372,7 +374,7 @@ The [latest release](https://github.com/chrissotraidis/bluewake/releases/latest)
    This works identically when using the application-menu launcher, Desktop
    shortcut, double-clicking the AppImage, or running:
 
-       ./BlueWake-x86_64.AppImage
+       ./BlueWake-v0.14.0-linux-x86_64.AppImage
 
    Installed shortcuts contain the AppImage's absolute path. If you move or
    rename the AppImage, launch it from its new location with `--setup`, leave
@@ -383,20 +385,20 @@ The [latest release](https://github.com/chrissotraidis/bluewake/releases/latest)
 To change the saved setup later, reopen the same window; its disc and texture
 fields are filled with the current remembered values:
 
-    ./BlueWake-x86_64.AppImage --setup
+    ./BlueWake-v0.14.0-linux-x86_64.AppImage --setup
 
 To use the former standalone ISO picker instead:
 
-    ./BlueWake-x86_64.AppImage --iso
+    ./BlueWake-v0.14.0-linux-x86_64.AppImage --iso
 
 You can also bypass setup and supply a disc for only this launch:
 
-    ./BlueWake-x86_64.AppImage --disc "/path/to/Wind Waker.iso"
+    ./BlueWake-v0.14.0-linux-x86_64.AppImage --disc "/path/to/Wind Waker.iso"
 
 If your system cannot mount AppImages with FUSE, open setup in extract-and-run
 mode instead. Launchers installed during this run remember the fallback:
 
-    APPIMAGE_EXTRACT_AND_RUN=1 ./BlueWake-x86_64.AppImage --setup
+    APPIMAGE_EXTRACT_AND_RUN=1 ./BlueWake-v0.14.0-linux-x86_64.AppImage --setup
 
 #### End-user dependencies
 
