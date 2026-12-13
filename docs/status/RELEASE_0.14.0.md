@@ -6,7 +6,7 @@ The record for 0.14.0: what it contains, the exact artifacts, and every check wi
 On December 13, 2026, Chris confirmed `884b1d8dc137cf36ab14db37888144c980e230f2` as the replacement freeze for build 16.
 [BlueWake 0.14.0](https://github.com/chrissotraidis/bluewake/releases/tag/v0.14.0) was published
 on December 13 at 05:01 UTC. The public tag matches the freeze and all six downloads were verified.
-The post-publication PadMint check stopped at the README link audit. Hold the announcement until it passes.
+Both PadMint player checks passed, including the public build from an empty folder.
 
 The original freeze `e90ebaca3e116cffa70ce5fb9b1280998b260371` (#700) is the candidate's only parent.
 The complete diff matches [#703](https://github.com/chrissotraidis/bluewake/pull/703) byte for byte.
@@ -81,10 +81,10 @@ merge).
 | 6 | Player-facing text | Passed | [#706](https://github.com/chrissotraidis/bluewake/pull/706) merged after the public downloads passed. All 13 filename references match the release. Both desktop links appear in the live README. |
 | 7 | `SHA256SUMS` | Passed | All five downloads matched the checked copies byte for byte. Generated the manifest from those downloads. `shasum -a 256 -c` passed 5/5 before upload and again with the downloaded manifest. GitHub digests match all six files. |
 | 8 | Tag and public downloads | Passed | The remote tag points to `884b1d8dc137cf36ab14db37888144c980e230f2`. GitHub marked v0.14.0 latest. All six files returned HTTP 200 without credentials via `releases/latest/download` and matched the checked copies byte for byte. The public manifest passed 5/5. |
-| 9 | Player check without checkout | Blocked | PadMint main `2a6de04`, Apple Python 3.9.6 and a fresh empty folder. The catalog audit identified v0.14.0 but stopped before building because it only recognizes Markdown headings. The tagged README has an explicit HTML anchor for `#install`, also verified in GitHub’s rendered README. |
-| 10 | Published catalog | Hosts passed | The catalog and published recipe agree on all three iOS hosts. The recipe is unchanged since 0.13.0. The help-link audit is tracked in step 9. |
+| 9 | Player check without checkout | Passed | December 13, M3 Max, PadMint main `94b15d2c5569c9ea869e65438fa8d49da5c902a8`, Apple Python 3.9.6, empty folder and Chris’s GZLE01 disc. PadMint selected the public v0.14.0 release at `884b1d8d`. Local training, iOS module build, signing, verification and packaging completed in 1 h 43 min 24 s (exit 0). The private build folder went to Trash. No physical device test. |
+| 10 | Published catalog | Passed | The initial run on `2a6de04` missed the tagged README’s explicit HTML anchor for `#install`. [PadMint #326](https://github.com/chrissotraidis/padmint/pull/326) fixed the audit. The rerun found zero problems. The published recipe matches all three catalog hosts and is unchanged from 0.13.0. No catalog or player update was needed. |
 | 11 | Reports | Pending | Review BlueWake and PadMint issues, comments and Discord reports on December 14 and around December 16. |
-| 12 | Issue replies | Pending | After the player check, request confirmation on #683, #671, #644, #535 and #336. |
+| 12 | Issue replies | Pending | Request confirmation on #683, #671, #644, #535 and #336. |
 
 ## Pre-freeze Mac validation (M3 Max, December 11, 2026)
 

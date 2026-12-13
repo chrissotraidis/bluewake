@@ -39,7 +39,9 @@ change. The public tag points to the freeze commit.
 
 The [desktop results](status/WINDOWS_BUILD_0.14.0.md) and [release record](status/RELEASE_0.14.0.md)
 are merged (#704, #705). All five downloads match the public checksums. The pre-tag PadMint player check
-passed in 2 h 49 min 11 s with Apple Python 3.9.6. Two Windows hands-on checks remain unverified, covering
+passed in 2 h 49 min 11 s. After [PadMint #326](https://github.com/chrissotraidis/padmint/pull/326)
+fixed the help-link audit, the public player check passed in 1 h 43 min 24 s. Both used Apple Python 3.9.6.
+The player guides are live (#706). Two Windows hands-on checks remain unverified, covering
 controller shortcuts and right-stick behavior, and the Distance blur starts arrow/D-pad step.
 
 Highlights since 0.13.0: the Wind
@@ -54,7 +56,6 @@ check.
 
 | Next, in order | Evidence and scope | Done when |
 | --- | --- | --- |
-| Public PadMint check | The public tag, six downloads and guides (#706) are verified. The audit on PadMint main missed the explicit HTML anchor for `#install` in the tagged README. | A fresh `scripts/player-check.sh` without a checkout passes from the public release |
 | Release follow-up | [Release checklist](RELEASING.md#after-publishing), steps 11–12 | Ask reporters to confirm fixes and check new reports December 14 and around December 16 |
 | Next release (0.15.0): #677, #648, #551 (#342 already merged post-freeze as `d9dd8220`) | #677 (Less input delay; Windows D3D12 verified Dec 11, needs author rebase); #648 (menu translations + `pt-br.txt`, needs rebase after #618); #551 (`GXSetDrawDone` overlap after `RecompCore#75`) | Rebased / decided, checked, then merged |
 
