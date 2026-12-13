@@ -4,8 +4,9 @@ The record for 0.14.0: what it contains, the exact artifacts, and every check wi
 [0.13.0](RELEASE_0.13.0.md), December 1. Only Chris publishes.
 
 On December 13, 2026, Chris confirmed `884b1d8dc137cf36ab14db37888144c980e230f2` as the replacement freeze for build 16.
-The [draft](https://github.com/chrissotraidis/bluewake/releases/tag/untagged-29c1e16207f2ec320b06) remains unpublished.
-The target and five downloads agree. The draft includes verified checksums. Only Chris publishes.
+[BlueWake 0.14.0](https://github.com/chrissotraidis/bluewake/releases/tag/v0.14.0) was published
+on December 13 at 05:01 UTC. The public tag matches the freeze and all six downloads were verified.
+Both PadMint player checks passed, including the public build from an empty folder.
 
 The original freeze `e90ebaca3e116cffa70ce5fb9b1280998b260371` (#700) is the candidate's only parent.
 The complete diff matches [#703](https://github.com/chrissotraidis/bluewake/pull/703) byte for byte.
@@ -77,13 +78,13 @@ merge).
 | 3 | PadMint recipe | Passed | No diff from v0.13.0. Catalog check matched macos-arm64, windows-arm64 and windows-x86_64. |
 | 4 | Artifacts | Checked with desktop exceptions | See hashes and exceptions above. |
 | 5 | PadMint player check with checkout | Passed | M3 Max, PadMint main `2a6de0458004f92db7fd526c8491bca6c752d2d4`, Apple Python 3.9.6, empty PadMint folder, detached `884b1d8d`, rebuilt IPA and Chris's GZLE01 disc. Full local training, iOS module build, signing and verification completed in 2 h 49 min 11 s (exit 0). The personal app stayed local. The December 11 pass (11,224 s) applies only to `e90ebaca`. |
-| 6 | Player-facing text | Prepared | [#706](https://github.com/chrissotraidis/bluewake/pull/706) updates the README and Windows and Linux guides. All 13 filename references match the draft. Merge after verifying public downloads so the live links keep working. |
+| 6 | Player-facing text | Passed | [#706](https://github.com/chrissotraidis/bluewake/pull/706) merged after the public downloads passed. All 13 filename references match the release. Both desktop links appear in the live README. |
 | 7 | `SHA256SUMS` | Passed | All five downloads matched the checked copies byte for byte. Generated the manifest from those downloads. `shasum -a 256 -c` passed 5/5 before upload and again with the downloaded manifest. GitHub digests match all six files. |
-| 8 | Tag and public downloads | Pending | After Chris publishes |
-| 9 | Player check without checkout | Pending | Run against the published release |
-| 10 | Published catalog | Pending | Recheck PadMint main and release availability |
-| 11 | Reports | Pending | Review next day and again around day three |
-| 12 | Issue replies | Pending | After publication, ask for confirmation |
+| 8 | Tag and public downloads | Passed | The remote tag points to `884b1d8dc137cf36ab14db37888144c980e230f2`. GitHub marked v0.14.0 latest. All six files returned HTTP 200 without credentials via `releases/latest/download` and matched the checked copies byte for byte. The public manifest passed 5/5. |
+| 9 | Player check without checkout | Passed | December 13, M3 Max, PadMint main `94b15d2c5569c9ea869e65438fa8d49da5c902a8`, Apple Python 3.9.6, empty folder and Chris’s GZLE01 disc. PadMint selected the public v0.14.0 release at `884b1d8d`. Local training, iOS module build, signing, verification and packaging completed in 1 h 43 min 24 s (exit 0). The private build folder went to Trash. No physical device test. |
+| 10 | Published catalog | Passed | The initial run on `2a6de04` missed the tagged README’s explicit HTML anchor for `#install`. [PadMint #326](https://github.com/chrissotraidis/padmint/pull/326) fixed the audit. The rerun found zero problems. The published recipe matches all three catalog hosts and is unchanged from 0.13.0. No catalog or player update was needed. |
+| 11 | Reports | Pending | Review BlueWake and PadMint issues, comments and Discord reports on December 14 and around December 16. |
+| 12 | Issue replies | Pending | Request confirmation on #683, #671, #644, #535 and #336. |
 
 ## Pre-freeze Mac validation (M3 Max, December 11, 2026)
 
