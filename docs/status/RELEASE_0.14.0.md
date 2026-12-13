@@ -3,7 +3,7 @@
 The record for 0.14.0: what it contains, the exact artifacts, and every check with its status. Previous release:
 [0.13.0](RELEASE_0.13.0.md), December 1. Only Chris publishes.
 
-**December 13, 2026** Chris confirmed `884b1d8dc137cf36ab14db37888144c980e230f2` as the replacement freeze for build 16.
+On December 13, 2026, Chris confirmed `884b1d8dc137cf36ab14db37888144c980e230f2` as the replacement freeze for build 16.
 The [draft](https://github.com/chrissotraidis/bluewake/releases/tag/untagged-29c1e16207f2ec320b06) remains unpublished.
 The target and five downloads agree. The draft includes verified checksums. Only Chris publishes.
 
@@ -77,7 +77,7 @@ merge).
 | 3 | PadMint recipe | Passed | No diff from v0.13.0. Catalog check matched macos-arm64, windows-arm64 and windows-x86_64. |
 | 4 | Artifacts | Checked with desktop exceptions | See hashes and exceptions above. |
 | 5 | PadMint player check with checkout | Passed | M3 Max, PadMint main `2a6de0458004f92db7fd526c8491bca6c752d2d4`, Apple Python 3.9.6, empty PadMint folder, detached `884b1d8d`, rebuilt IPA and Chris's GZLE01 disc. Full local training, iOS module build, signing and verification completed in 2 h 49 min 11 s (exit 0). The personal app stayed local. The December 11 pass (11,224 s) applies only to `e90ebaca`. |
-| 6 | Player-facing text | Pending | README, Windows and Linux guides still name 0.13.0. Coordinate the download links with publication. |
+| 6 | Player-facing text | Prepared | [#706](https://github.com/chrissotraidis/bluewake/pull/706) updates the README and Windows and Linux guides. All 13 filename references match the draft. Merge after verifying public downloads so the live links keep working. |
 | 7 | `SHA256SUMS` | Passed | All five downloads matched the checked copies byte for byte. Generated the manifest from those downloads. `shasum -a 256 -c` passed 5/5 before upload and again with the downloaded manifest. GitHub digests match all six files. |
 | 8 | Tag and public downloads | Pending | After Chris publishes |
 | 9 | Player check without checkout | Pending | Run against the published release |
