@@ -31,14 +31,14 @@ The full reasoning is in [PERFORMANCE.md](PERFORMANCE.md#the-plan). In short:
 | 2. Behavior, not cycles | 0.8 (weeks) | Lighter timing, natives that remove round trips, cached display lists | The benchmark, and plays the same |
 | 3. Follow the decompilation | Months | Natives compiled from its source, drawing at the GX/J3D API level, matched scenes ported | Each piece checked against the recompilation |
 
-## December 13 — 0.14.0, build 16 ready for Chris
+## December 13 — 0.14.0, build 16 published
 
 Chris confirmed `884b1d8dc137cf36ab14db37888144c980e230f2` as the replacement freeze. It adds only the
 keyboard Swap fix (#703) to `e90ebaca` and keeps RecompCore `a91a816ad7`. Main includes the later Picto Box
-change. Keep the draft on the exact freeze commit.
+change. The public tag points to the freeze commit.
 
 The [desktop results](status/WINDOWS_BUILD_0.14.0.md) and [release record](status/RELEASE_0.14.0.md)
-are merged (#704, #705). All five downloads match the checksums in the draft. The clean PadMint player check
+are merged (#704, #705). All five downloads match the public checksums. The pre-tag PadMint player check
 passed in 2 h 49 min 11 s with Apple Python 3.9.6. Two Windows hands-on checks remain unverified, covering
 controller shortcuts and right-stick behavior, and the Distance blur starts arrow/D-pad step.
 
@@ -54,8 +54,8 @@ check.
 
 | Next, in order | Evidence and scope | Done when |
 | --- | --- | --- |
-| Publication by Chris | Existing v0.14.0 draft, five downloads and SHA256SUMS | The tag resolves to `884b1d8d` and releases/latest points to v0.14.0 |
-| Public checks and guides | [Release checklist](RELEASING.md#after-publishing), steps 8–12 | Verify anonymous downloads, merge [#706](https://github.com/chrissotraidis/bluewake/pull/706), run PadMint without a checkout, check the catalog and follow up with reporters |
+| Public PadMint check | The public tag, six downloads and guides (#706) are verified. The audit on PadMint main missed the explicit HTML anchor for `#install` in the tagged README. | A fresh `scripts/player-check.sh` without a checkout passes from the public release |
+| Release follow-up | [Release checklist](RELEASING.md#after-publishing), steps 11–12 | Ask reporters to confirm fixes and check new reports December 14 and around December 16 |
 | Next release (0.15.0): #677, #648, #551 (#342 already merged post-freeze as `d9dd8220`) | #677 (Less input delay; Windows D3D12 verified Dec 11, needs author rebase); #648 (menu translations + `pt-br.txt`, needs rebase after #618); #551 (`GXSetDrawDone` overlap after `RecompCore#75`) | Rebased / decided, checked, then merged |
 
 ## December 1: 0.13.0 published
