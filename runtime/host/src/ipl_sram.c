@@ -45,6 +45,29 @@ static void persist(const BluewakeIplSram* d) {
     free(pending);
 }
 
+// The language byte the game reads (OSGetLanguage, the OSSram block's
+// `language` field at SRAM offset 0x12: Dolphin's Sram.cpp SConfig).
+void bluewake_ipl_sram_set_language(BluewakeIplSram* d, int language) {
+    if (d == NULL || !d->enabled)
+        return;
+    if (language < 0 || language > 5)
+        language = 0;
+    if (d->sram[18] == (u8)language)
+        return;
+    d->sram[18] = (u8)language;
+    // The OSSram block's checksums cover bytes 12..19, so the byte the game
+    // just changed has to be re-summed or the SDK rejects the whole block.
+    u16 sum = 0, inv = 0;
+    for (u32 i = 12; i < 20; i += 2) {
+        const u16 w = (u16)((d->sram[i] << 8) | d->sram[i + 1]);
+        sum = (u16)(sum + w);
+        inv = (u16)(inv + (u16)~w);
+    }
+    d->sram[0] = (u8)(sum >> 8), d->sram[1] = (u8)sum;
+    d->sram[2] = (u8)(inv >> 8), d->sram[3] = (u8)inv;
+    persist(d);
+}
+
 void bluewake_ipl_sram_init(BluewakeIplSram* d, const char* spec) {
     memset(d, 0, sizeof(*d));
     if (spec == NULL || spec[0] == '\0' || strcmp(spec, "0") == 0)

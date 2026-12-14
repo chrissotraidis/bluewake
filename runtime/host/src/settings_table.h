@@ -423,6 +423,12 @@ inline constexpr Setting kSettings[] = {
      .high = 100.f, .label = "Vibration strength", .tab = Tab::Controls},
     {.key = "BLUEWAKE_HAPTICS_TRIGGERS", .old_windows = "haptics_triggers", .kind = Kind::Bool, .on = Os::All,
      .label = "Trigger feedback (Xbox impulse triggers, DualSense trigger vibration)", .tab = Tab::Controls},
+    // The game's own text, not this menu's: the language the console's save chip
+    // tells Wind Waker to speak (#652). A USA disc carries English only; the
+    // row is here so the path works end to end before a donor disc exists.
+    {.key = "BLUEWAKE_GAME_LANGUAGE", .kind = Kind::Choice, .fallback = "0",
+     .label = "Game language", .tab = Tab::Config, .control = Control::Custom,
+     .note = "The language the game's own text is read in, written into the console's save chip before the game starts. A USA disc carries English only."},
     {.key = "BLUEWAKE_DSP_MODE", .old_windows = "lle_audio", .kind = Kind::Choice, .fallback = "hle",
      .tab = Tab::Config, .control = Control::Custom, .group = "Sound", .next_launch = Os::All,
      .fill = Os::All},

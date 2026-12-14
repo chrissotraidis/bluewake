@@ -40,6 +40,35 @@ int bluewake_disc_space_verdict(const char* out_dir, int64_t needed,
                                int64_t available, char* error,
                                size_t error_size);
 
+// What text the disc carries (#652): every archive under `res/Msg` — the
+// dialogue, the font, and the menu/item/name archives — and the languages those
+// archives mean. A USA disc
+// holds one dialogue archive and is English; a PAL disc holds `data0` .. `data4`,
+// one per language. Read from the file table only: nothing is extracted, so
+// this is the game's data being described, not taken.
+#define BW_TEXT_ARCHIVES 48
+#define BW_TEXT_PATH 96
+
+typedef struct BluewakeDiscText {
+    int archive_count;
+    char archives[BW_TEXT_ARCHIVES][BW_TEXT_PATH];
+    long long bytes[BW_TEXT_ARCHIVES];
+    int pal;                  // five numbered archives: one per language
+    int has_font;
+    char font[BW_TEXT_PATH];  // e.g. "res/Msg/fontres.arc"
+    char languages[64];       // "English" / "English, German, ..." / "Unknown"
+    char tags[16];            // "en" / "en,de,fr,es,it"
+} BluewakeDiscText;
+
+// Fills `text` with what the disc holds, from the file table alone. Returns 0,
+// or -1 with a sentence for the player when the file table cannot be read.
+int bluewake_disc_text_scan(const char* iso_path, BluewakeDiscText* text,
+                            char* error, size_t error_size);
+
+// The same scan, for a prepared disc: reads <out_dir>/disc-text.txt that
+// bluewake_disc_prepare wrote. Returns 0 when the record was read.
+int bluewake_disc_text_read(const char* out_dir, BluewakeDiscText* text);
+
 // Checks the disc, verifies main.dol's SHA-1 against USA rev 0, and writes
 // out_dir/main.dol and out_dir/rels/*.rel. Existing outputs are replaced only
 // after everything was written. `cancelled` (optional) is asked between files:

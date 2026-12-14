@@ -13,6 +13,7 @@
 #include "button_remap.h"
 #include "controller_face_swap.h"
 #include "desktop_theme.h"
+#include "disc_import.h"      // what text the disc carries (#652)
 #include "dolphin_save_menu.h"
 #include "fps_position.h"
 #include "input_remap.h"
@@ -501,6 +502,25 @@ bool draw_custom(const bw_settings::Setting& s) {
             ImGui::SameLine(0.f, style.ItemSpacing.x * 3.f);
         if (ImGui::Button(now))
             toggle_fullscreen();
+        return true;
+    }
+    if (std::strcmp(s.key, "BLUEWAKE_GAME_LANGUAGE") == 0) {
+        // The game's own text (#652): the choice, and under it what the disc
+        // this install was prepared from carries. That sentence is the first
+        // run's record (`disc-text.txt`, written by bluewake_disc_prepare),
+        // read here rather than guessed: a USA disc has English and nothing
+        // else, so that is the whole list until a donor disc is installed.
+        static const char* const kGameLanguagesShown[] = {"English"};
+        int at = 0;
+        if (bw_menu_combo(s.label, &at, kGameLanguagesShown, 1))
+            set_env(s.key, std::to_string(at).c_str());
+        BluewakeDiscText text;
+        if (bluewake_disc_text_read(data_dir().c_str(), &text) == 0 && text.languages[0] != '\0') {
+            ImGui::TextDisabled("This disc has: %s", text.languages);
+        } else {
+            ImGui::TextDisabled("This disc has not been scanned: the first run's import records "
+                                "what text a disc carries.");
+        }
         return true;
     }
     if (std::strcmp(s.key, "DOL_AURORA_FRAME_INTERP") == 0) {
