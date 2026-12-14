@@ -230,6 +230,7 @@ int main(void) {
     BluewakeDiscText again;
     assert(bluewake_disc_text_read(out, &again) == 0);
     assert(strcmp(again.tags, "en") == 0);
+    assert(strcmp(again.languages, "English") == 0);  // the names, from the tags
     assert(again.archive_count == 3);
     assert(again.has_font == 1);
 

@@ -715,6 +715,42 @@ void bluewake_disc_text_sentence(const BluewakeDiscText* text, char* out, size_t
     snprintf(out, size, "%s", text->languages);
 }
 
+// "en,de" -> "English, German": the record keeps the tags, the menu says the
+// names. A tag with no name beside it (a future one) is shown as its own tag
+// rather than dropped.
+static void names_from_tags(const char* tags, char* out, size_t size) {
+    static const struct { const char* tag; const char* name; } kNames[] = {
+        {"en", "English"}, {"de", "German"}, {"fr", "French"},
+        {"es", "Spanish"}, {"it", "Italian"}, {"ja", "Japanese"},
+    };
+    out[0] = '\0';
+    size_t used = 0;
+    const char* at = tags;
+    while (at != NULL && *at != '\0' && used + 1 < size) {
+        const char* comma = strchr(at, ',');
+        const size_t len = comma != NULL ? (size_t)(comma - at) : strlen(at);
+        char tag[8];
+        const char* name = NULL;
+        if (len < sizeof tag) {
+            memcpy(tag, at, len);
+            tag[len] = '\0';
+            for (size_t i = 0; i < sizeof kNames / sizeof kNames[0]; ++i)
+                if (strcmp(tag, kNames[i].tag) == 0)
+                    name = kNames[i].name;
+            if (name == NULL)
+                name = tag;
+        }
+        if (name != NULL) {
+            const int wrote = snprintf(out + used, size - used, "%s%s", used != 0 ? ", " : "", name);
+            if (wrote > 0) {
+                const size_t add = (size_t)wrote < size - used - 1 ? (size_t)wrote : size - used - 1;
+                used += add;
+            }
+        }
+        at = comma != NULL ? comma + 1 : NULL;
+    }
+}
+
 int bluewake_disc_text_scan(const char* iso_path, BluewakeDiscText* text,
                             char* error, size_t error_size) {
     if (text == NULL)
@@ -782,6 +818,11 @@ int bluewake_disc_text_read(const char* out_dir, BluewakeDiscText* text) {
         }
     }
     fclose(f);
+    // The record stores the tags; the menu wants the names beside them.
+    if (text->tags[0] == '\0')
+        snprintf(text->languages, sizeof text->languages, "%s", "Unknown");
+    else
+        names_from_tags(text->tags, text->languages, sizeof text->languages);
     return 0;
 }
 
