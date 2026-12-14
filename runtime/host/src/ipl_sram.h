@@ -44,6 +44,13 @@ typedef u8 (*BluewakeIplRead8)(void* user, u32 physical);
 // and created from the defaults otherwise.
 void bluewake_ipl_sram_init(BluewakeIplSram* d, const char* spec);
 void bluewake_ipl_sram_defaults(u8 sram[BLUEWAKE_IPL_SRAM_SIZE]);
+// Language the game reads out of OSSram (offset 0x12): 0 English, 1 German,
+// 2 French, 3 Spanish, 4 Italian, 5 Japanese, as OSGetLanguage numbers them.
+// Writes the byte, re-sums the block's checksums and saves the file, so the
+// next launch reads the same language before the game starts.
+#define BLUEWAKE_IPL_SRAM_LANGUAGE_OFFSET 18u
+void bluewake_ipl_sram_set_language(BluewakeIplSram* d, int language);
+
 bool bluewake_ipl_sram_contains(const BluewakeIplSram* d, u32 address);
 u32 bluewake_ipl_sram_read(const BluewakeIplSram* d, u32 address);
 void bluewake_ipl_sram_write(BluewakeIplSram* d, u32 address, u32 value,

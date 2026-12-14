@@ -576,6 +576,220 @@ static int scan_rel_entries(FILE* f, const uint8_t* fst, uint32_t fst_size,
     return 0;
 }
 
+// ---------------------------------------------------------------------------
+// What text the disc carries (#652).
+//
+// The game's dialogue, and the font it is drawn in, live on the disc as data:
+// `res/Msg/bmgres.arc` holds it on a USA image, and a PAL image holds five
+// archives, one per language, under `res/Msg/data0` .. `data4` (the layout the
+// prior-art text-swap tool documents). Neither takes part in the import — the
+// module is code, this is data — but the first run can say what a disc has, and
+// record it for the menu to read later. The file table is already in hand here,
+// so the scan costs one walk of it.
+
+#define BW_TEXT_ARCHIVES 8
+#define BW_TEXT_PATH 96
+
+void bluewake_disc_text_defaults(BluewakeDiscText* text) {
+    if (text == NULL)
+        return;
+    memset(text, 0, sizeof *text);
+    snprintf(text->languages, sizeof text->languages, "%s", "Unknown");
+}
+
+// A path in the file table, for a file two directories down (`res/Msg/x`).
+static void scan_text_entries(const uint8_t* fst, uint32_t fst_size,
+                              BluewakeDiscText* text) {
+    bluewake_disc_text_defaults(text);
+    const uint32_t count = be32(fst + 8);
+    const uint32_t strings = count * 12;
+    uint32_t dir_end[6];
+    char dir_name[6][24];
+    int depth = 0;
+    int pal[5] = {0, 0, 0, 0, 0};
+    // PAL's archives are numbered, and the numbering is the language.
+    static const char* const kPalTags[5] = {"en", "de", "fr", "es", "it"};
+    static const char* const kPalNames[5] = {"English", "German", "French",
+                                             "Spanish", "Italian"};
+    for (uint32_t i = 1; i < count; ++i) {
+        while (depth > 0 && i >= dir_end[depth - 1])
+            --depth;
+        const uint8_t* e = fst + i * 12;
+        const uint32_t name_off = strings + (be32(e) & 0xFFFFFFu);
+        if (name_off >= fst_size ||
+            memchr(fst + name_off, 0, fst_size - name_off) == NULL)
+            return;
+        const char* name = (const char*)fst + name_off;
+        if (e[0] != 0) {
+            if (depth < 6) {
+                dir_end[depth] = be32(e + 8);
+                snprintf(dir_name[depth], sizeof dir_name[0], "%s", name);
+                ++depth;
+            }
+            continue;
+        }
+        if (depth != 2 || strcmp(dir_name[0], "res") != 0)
+            continue;
+        const int msg = strcmp(dir_name[1], "Msg") == 0;
+        const int font = strcmp(dir_name[1], "Font") == 0;
+        if (font && !text->has_font) {
+            text->has_font = 1;
+            snprintf(text->font, sizeof text->font, "res/Font/%s", name);
+            continue;
+        }
+        if (!msg)
+            continue;
+        // The five PAL archives, and the one USA/JP archive (plus its 2.8 KB
+        // companion `bmgresh.arc`).
+        if (strncmp(name, "data", 4) == 0 && name[4] >= '0' && name[4] <= '4' &&
+            name[5] == '\0')
+            pal[name[4] - '0'] = 1;
+        else if (strcmp(name, "bmgres.arc") != 0 && strcmp(name, "bmgresh.arc") != 0)
+            continue;
+        if (text->archive_count < BW_TEXT_ARCHIVES) {
+            snprintf(text->archives[text->archive_count], BW_TEXT_PATH, "res/Msg/%s", name);
+            text->bytes[text->archive_count] = (int64_t)be32(e + 8);
+            ++text->archive_count;
+        }
+    }
+    int tags = 0, names = 0;
+    text->languages[0] = '\0';
+    text->tags[0] = '\0';
+    int any_pal = 0;
+    for (int i = 0; i < 5; ++i)
+        any_pal = any_pal || pal[i];
+    for (int i = 0; i < 5; ++i) {
+        if (any_pal && !pal[i])
+            continue;
+        const char* tag = any_pal ? kPalTags[i] : "en";
+        const char* name = any_pal ? kPalNames[i] : "English";
+        tags += snprintf(text->tags + tags, sizeof text->tags - (size_t)tags, "%s%s",
+                         tags != 0 ? "," : "", tag);
+        names += snprintf(text->languages + names, sizeof text->languages - (size_t)names,
+                          "%s%s", names != 0 ? ", " : "", name);
+        if (!any_pal)
+            break;
+    }
+    text->pal = any_pal;
+    // Nothing under res/Msg: say so rather than call it English.
+    if (text->archive_count == 0) {
+        snprintf(text->languages, sizeof text->languages, "%s", "Unknown");
+        snprintf(text->tags, sizeof text->tags, "%s", "");
+    }
+}
+
+// The record the menu reads: one `key = value` line per fact, the shape the
+// settings file already uses.
+static int write_text_record(const BluewakeDiscText* text, const char* out_dir,
+                             char* error, size_t error_size) {
+    char path[1100], pending[1120];
+    snprintf(path, sizeof path, "%s/disc-text.txt", out_dir);
+    snprintf(pending, sizeof pending, "%s.part", path);
+    FILE* f = fopen(pending, "wb");
+    if (f == NULL)
+        return fail_write(out_dir, "disc-text.txt", errno, error, error_size);
+    int ok = fprintf(f,
+                      "# What text this disc carries, written by the first run's setup.\n"
+                      "# The game's own dialogue and font, which no build ships: they are\n"
+                      "# read from the player's disc. See docs/LANGUAGES.md.\n"
+                      "languages = %s\n",
+                      text->tags) > 0;
+    if (ok && text->has_font)
+        ok = fprintf(f, "font = %s\n", text->font) > 0;
+    for (int i = 0; ok && i < text->archive_count; ++i)
+        ok = fprintf(f, "archive.%d = %s %lld\n", i, text->archives[i],
+                     (long long)text->bytes[i]) > 0;
+    if (fclose(f) != 0)
+        ok = 0;
+    // A record that cannot be written is not a failed import: the text is an
+    // extra the menu reads, and the game files are what the player waited for.
+    if (!ok || rename(pending, path) != 0) {
+        unlink(pending);
+        fprintf(stderr, "[disc] could not record the disc's text in %s\n", path);
+        return -1;
+    }
+    return 0;
+}
+
+// What the scan found, for the log and the setup window: "English
+// (res/Msg/bmgres.arc, res/Font/fontres.arc)".
+void bluewake_disc_text_sentence(const BluewakeDiscText* text, char* out, size_t size) {
+    if (text == NULL || size == 0)
+        return;
+    out[0] = '\0';
+    snprintf(out, size, "%s", text->languages);
+}
+
+int bluewake_disc_text_scan(const char* iso_path, BluewakeDiscText* text,
+                            char* error, size_t error_size) {
+    if (text == NULL)
+        return fail(error, error_size, "No place to put the disc's text in.");
+    bluewake_disc_text_defaults(text);
+    FILE* f = fopen(iso_path, "rb");
+    if (f == NULL)
+        return fail(error, error_size, "The disc image could not be opened.");
+    uint8_t* h = read_at(f, 0, 0x440);
+    if (h == NULL) {
+        fclose(f);
+        return fail(error, error_size, "The disc header could not be read.");
+    }
+    const uint32_t fst_off = be32(h + 0x424), fst_size = be32(h + 0x428);
+    free(h);
+    uint8_t* fst = fst_size >= 12 ? read_at(f, fst_off, fst_size) : NULL;
+    fclose(f);
+    if (fst == NULL)
+        return fail(error, error_size, "The disc's file table could not be read.");
+    scan_text_entries(fst, fst_size, text);
+    free(fst);
+    return 0;
+}
+
+int bluewake_disc_text_read(const char* out_dir, BluewakeDiscText* text) {
+    if (text == NULL)
+        return -1;
+    bluewake_disc_text_defaults(text);
+    char path[1100];
+    snprintf(path, sizeof path, "%s/disc-text.txt", out_dir);
+    FILE* f = fopen(path, "rb");
+    if (f == NULL)
+        return -1;
+    char line[256];
+    while (fgets(line, sizeof line, f) != NULL) {
+        char* nl = strpbrk(line, "\r\n");
+        if (nl != NULL)
+            *nl = '\0';
+        if (line[0] == '#' || line[0] == '\0')
+            continue;
+        char* eq = strchr(line, '=');
+        if (eq == NULL)
+            continue;
+        *eq = '\0';
+        char* key = line;
+        char* value = eq + 1;
+        while (*value == ' ')
+            ++value;
+        while (*key != '\0' && key[strlen(key) - 1] == ' ')
+            key[strlen(key) - 1] = '\0';
+        if (strcmp(key, "languages") == 0) {
+            snprintf(text->tags, sizeof text->tags, "%s", value);
+        } else if (strcmp(key, "font") == 0) {
+            text->has_font = 1;
+            snprintf(text->font, sizeof text->font, "%s", value);
+        } else if (strncmp(key, "archive.", 8) == 0 &&
+                   text->archive_count < BW_TEXT_ARCHIVES) {
+            char path_text[BW_TEXT_PATH];
+            long long bytes = 0;
+            if (sscanf(value, "%95s %lld", path_text, &bytes) == 2) {
+                snprintf(text->archives[text->archive_count], BW_TEXT_PATH, "%s", path_text);
+                text->bytes[text->archive_count] = bytes;
+                ++text->archive_count;
+            }
+        }
+    }
+    fclose(f);
+    return 0;
+}
+
 int bluewake_disc_prepare(const char* iso_path, const char* out_dir,
                           BlueWakeImportProgress progress, void* context,
                           BlueWakeImportCancelled cancelled,
@@ -754,6 +968,17 @@ int bluewake_disc_prepare(const char* iso_path, const char* out_dir,
         goto done;
     }
     rmdir(tmp_dir);
+    // What text this disc has, recorded beside the game files so the menu can
+    // say it later (#652). A failure here is logged and not fatal: the import
+    // the player waited for is done.
+    {
+        BluewakeDiscText text;
+        scan_text_entries(fst, fst_size, &text);
+        char why[256];
+        if (write_text_record(&text, out_dir, why, sizeof why) == 0)
+            fprintf(stderr, "[disc] text: this disc has %s (pal=%d)\n",
+                    text.languages, text.pal);
+    }
     if (progress != NULL)
         progress(context, 1.0, "Ready");
     rc = 0;

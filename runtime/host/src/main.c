@@ -8374,6 +8374,14 @@ int main(int argc, char** argv) {
     g_audio_capture_failure_reported = false;
     bluewake_ipl_sram_init(&g_ipl_sram, getenv("BLUEWAKE_SRAM"));
     {
+        // The game's own language, from the Language row (#652): the byte the
+        // game reads out of SRAM, written before it starts. English is 0, and
+        // a disc that carries no other language offers no other choice.
+        const char* lang = getenv("BLUEWAKE_GAME_LANGUAGE");
+        if (lang != NULL && lang[0] != '\0')
+            bluewake_ipl_sram_set_language(&g_ipl_sram, atoi(lang));
+    }
+    {
         const char* peek_env = getenv("BLUEWAKE_EFB_PEEK");
         g_efb_peek_enabled = aurora_enabled &&
                              !(peek_env != NULL && strcmp(peek_env, "0") == 0);

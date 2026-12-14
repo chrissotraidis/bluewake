@@ -126,6 +126,11 @@ const char* const kPerfShown[] = {"Off", "Frame rate", "Full panel"};
 const char* const kPerfStored[] = {"off", "fps", "full"};
 const char* const kInterpPacingShown[] = {"Automatic", "Never pause", "Step down (experimental)"};
 const char* const kInterpPacingStored[] = {"", "0", "step"};
+// The game's own language (#652): the OSGetLanguage number the host writes into
+// the save chip. A USA disc carries English and nothing else, so that is the
+// whole list until a donor disc's text is installed.
+const char* const kGameLanguagesShown[] = {"English"};
+const char* const kGameLanguagesStored[] = {"0"};
 
 // Beside the control when it fits there. A list or a slider fills its line,
 // and after one the note went past the edge and, wrapped to nothing there, was
@@ -803,6 +808,12 @@ bool choices(const char* key, const char* const** shown, const char* const** sto
         *shown = bw_desktop::kPerfShown;
         *stored = bw_desktop::kPerfStored;
         *count = 3;
+        return true;
+    }
+    if (std::strcmp(key, "BLUEWAKE_GAME_LANGUAGE") == 0) {
+        *shown = bw_desktop::kGameLanguagesShown;
+        *stored = bw_desktop::kGameLanguagesStored;
+        *count = 1;
         return true;
     }
     if (std::strcmp(key, "DOL_AURORA_FORCE_ANISO") == 0) {
