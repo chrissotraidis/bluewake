@@ -130,6 +130,8 @@ With Better Wind Waker enabled, open **Mods › HUD** to hide individual corners
 - **Works:** touch controls with a layout editor, controllers and keyboards with button remapping, an
   FPS display, render resolution up to 8×, 16× anisotropic filtering, aspect ratio, save backup and
   restore, Report a Problem, and the mods in the FAQ below.
+- **On its way:** the settings menu itself in [another language](docs/LANGUAGES.md), from a text file a
+  translator writes, with no build needed
 
 | Device | Developer build |
 | --- | --- |
@@ -236,6 +238,19 @@ other upstream projects with their authors.
 The [full FAQ](docs/FAQ.md) covers moving from Wind Waker Recomp, why the first build takes long, each
 mod, HD texture packs, Dolphin saves, controllers, the Linux and Android versions, the Tingle Tuner, and
 what to do when Windows flags the download or `BlueWake.exe` doesn't open.
+
+- [Build your own BlueWake](docs/BUILD_YOUR_OWN.md): the player's guide for iPhone, iPad and Mac
+- [BlueWake on Windows](docs/WINDOWS.md): playing and building on Windows
+- [BlueWake on Linux](docs/LINUX.md): building and playing on Linux and the Steam Deck
+- [Apple TV build](docs/TVOS_BUILD.md) and [device build options](docs/DEVICE_BUILD.md)
+- [Mods](docs/MODS.md), [Wind Waker HD textures](docs/WWHD_TEXTURES.md) and the
+  [developers' stage select](docs/STAGE_SELECT.md)
+- [The menu in another language](docs/LANGUAGES.md): a text file a translator writes, no build needed
+- [The Builder](docs/BUILDER.md): how the build works, and reusing it for other ports
+- What's being worked on: [the plan](docs/GOAL_LOOP.md) and [the priorities](docs/PRIORITIES.md); how Wind Waker
+  Recomp became BlueWake: [migration status](docs/MIGRATION_STATUS.md)
+- [History](docs/archive/HISTORY.md), [porting history](docs/archive/PORTING_HISTORY.md) and
+  [legal and provenance](docs/research/LEGAL_AND_PROVENANCE.md)
 
 </details>
 

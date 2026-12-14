@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <string>
 #include "menu_shared.h"
+#include "language.h"
 #include "settings_table.h"
 
 namespace bw_menu {
@@ -49,7 +50,7 @@ inline const bw_settings::Setting& setting(const char* key) {
 // moved it, and *value is where it now stands.
 inline bool draw_switch(const bw_settings::Setting& s, bool* value) {
     *value = on(s.key, bw_settings::default_on(s));
-    if (!bw_menu_checkbox(s.label, value))
+    if (!bw_menu_checkbox(bw_lang::label(s), value))
         return false;
     put(s.key, *value ? "1" : "0");
     return true;
@@ -67,11 +68,11 @@ inline bool draw_slider(const bw_settings::Setting& s) {
     // keeps the stored value nearest it.
     if (s.doubles_every > 0.f) {
         float factor = bw_settings::factor_shown(s, value);
-        if (!bw_menu_slider(s.label, &factor, bw_settings::factor_low(s), bw_settings::factor_high(s), format,
-                            s.step))
+        if (!bw_menu_slider(bw_lang::label(s), &factor, bw_settings::factor_low(s), bw_settings::factor_high(s),
+                            format, s.step))
             return false;
         value = bw_settings::factor_stored(s, factor);
-    } else if (!bw_menu_slider(s.label, &value, s.low, s.high, format, s.step)) {
+    } else if (!bw_menu_slider(bw_lang::label(s), &value, s.low, s.high, format, s.step)) {
         return false;
     }
     char text[24];
@@ -97,13 +98,18 @@ inline void greyed_why(const char* why) {
 // What the slip under the list says about a row: its note, and that it is
 // experimental. Why a greyed row is greyed is added as it is drawn.
 inline std::string help_for(const bw_settings::Setting& s) {
-    std::string help = s.note != nullptr ? s.note : "";
-    if (s.experimental != nullptr)
-        help += (help.empty() ? "" : "\n") + std::string("Experimental: ") + s.experimental;
+    const char* note = bw_lang::note(s);
+    std::string help = note != nullptr ? note : "";
+    // The label a catalog gives the Experimental prefix moves with the line.
+    if (const char* line = bw_lang::experimental(s))
+        help += (help.empty() ? "" : "\n") + std::string(bw_lang::text("menu.experimental", "Experimental")) +
+                ": " + line;
     return help;
 }
 inline const char* title_for(const bw_settings::Setting& s) {
-    return s.label != nullptr ? s.label : s.pane != nullptr ? s.pane : "";
+    if (const char* label = bw_lang::label(s))
+        return label;
+    return s.pane != nullptr ? s.pane : "";
 }
 
 // One row: the control the table asks for and its next-launch note, lit when
@@ -125,22 +131,26 @@ inline void draw_setting(const bw_settings::Setting& s) {
         off_need = s.needs_set;
     const bool waiting = off_need != nullptr;
     const bool overridden = s.dead_when != nullptr && !get(s.dead_when, "").empty();
-    if (s.group != nullptr) {
-        if (s.group[0] == '\0') {
+    if (const char* heading = bw_lang::group(s)) {
+        if (heading[0] == '\0') {
             ImGui::Separator();
         } else {
             ImGui::PushStyleColor(ImGuiCol_Text, bluewake_ui::palette::kGold);
-            ImGui::SeparatorText(s.group);
+            ImGui::SeparatorText(heading);
             ImGui::PopStyleColor();
         }
     }
-    char why[160] = "";
-    if (waiting)
-        std::snprintf(why, sizeof why, "Turn on \"%s\" to change this.", setting(off_need).label);
-    else if (overridden)
-        std::snprintf(why, sizeof why, "Off while \"%s\" is set.", setting(s.dead_when).label);
+    // The sentence comes from the catalog, with the switch's name in its one
+    // %s: a translator moves that name wherever their language wants it.
     std::string help = help_for(s);
-    if (why[0] != '\0')
+    std::string why;
+    if (waiting)
+        why = bw_lang::fill("menu.turn_on", "Turn on \"%s\" to change this.",
+                            bw_lang::label(setting(off_need)));
+    else if (overridden)
+        why = bw_lang::fill("menu.off_while", "Off while \"%s\" is set.",
+                            bw_lang::label(setting(s.dead_when)));
+    if (!why.empty())
         help = why + (help.empty() ? "" : "\n" + help);
     bw_menu_row_begin();
     ImGui::BeginDisabled(waiting || overridden);
@@ -150,7 +160,7 @@ inline void draw_setting(const bw_settings::Setting& s) {
     // A switch on another tab isn't beside the row, and a pad skips a greyed
     // row, so never lights it: the reason is a quiet line under it as well.
     if (waiting && setting(off_need).tab != s.tab)
-        ImGui::TextDisabled("%s", why);
+        ImGui::TextDisabled("%s", why.c_str());
 }
 
 // The slip's height for a tab at this width: room for its longest note, so
@@ -201,7 +211,7 @@ inline void draw_control(const bw_settings::Setting& s) {
         for (int i = 0; i < count; ++i)
             if (now == stored[i])
                 index = i;
-        if (bw_menu_combo(s.label, &index, shown, count)) {
+        if (bw_menu_combo(bw_lang::label(s), &index, shown, count)) {
             put(s.key, stored[index]);
             edited = true;
         }
@@ -248,9 +258,9 @@ inline void draw_tab(bw_settings::Tab tab) {
 // in a pane, the slip saying what has not been checked yet.
 inline void draw_experimental() {
     ImGui::PushStyleColor(ImGuiCol_Text, bluewake_ui::palette::kGold);
-    ImGui::SeparatorText("Experimental");
+    ImGui::SeparatorText(bw_lang::text("menu.experimental", "Experimental"));
     ImGui::PopStyleColor();
-    ImGui::TextDisabled("Off by default, and still being checked.");
+    ImGui::TextDisabled("%s", bw_lang::text("menu.experimental_note", "Off by default, and still being checked."));
     for (const bw_settings::Setting& s : bw_settings::kSettings) {
         if (s.experimental == nullptr || s.pane != nullptr)
             continue;
