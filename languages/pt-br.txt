@@ -3,6 +3,8 @@
 # Feito a partir de languages/en.txt (PR #648). Coloque este arquivo na pasta
 # languages, ao lado do arquivo de configurações, e escolha-o em
 # F1 > Config > Idioma. Uma linha que faltar continua em inglês.
+#
+# Mantido por (maintainer): NeroGrande (github.com/NeroGrande)
 
 language.name = Português (Brasil)
 
