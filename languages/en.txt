@@ -7,6 +7,9 @@
 # Keep every %s and %d as it is, spaces either side of `=` are trimmed, `#`
 # starts a comment, and `language.name` is what the menu's list will call your
 # language. Nothing here is written back: your file is only ever read.
+#
+# A catalog next to this one also names its maintainer in a comment:
+#     # Maintainer: your name (github.com/you)
 
 # The menu's own text.
 language.english = English

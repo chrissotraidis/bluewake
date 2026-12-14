@@ -44,6 +44,9 @@ the order the menu draws it.
 - `#` starts a comment, blank lines do nothing, and the spaces either side of `=` are trimmed.
 - `language.name` is what the Language list calls your translation.
 - `\n` in a line makes a line break in the menu.
+- **Name yourself as its maintainer**, in a comment at the top:
+  `# Maintainer: your name (github.com/you)`. A catalog is that person's to keep up to date, and a
+  change to a language is merged on their word, so that is who to ask about a wording you disagree with.
 
 Check it with `python3 tests/test_i18n_strings.py` from the repository. It reads every catalog in
 `languages/` and reports a key English does not have, a `%s`/`%d` that no longer matches the English
