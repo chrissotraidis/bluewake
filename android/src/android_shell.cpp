@@ -30,6 +30,7 @@
 extern "C" {
 #include "atomic_file.h"
 #include "card_runtime.h"
+#include "gxruntime/aurora_backend.h"
 #include "gxruntime/memory_card.h"
 #include "perf_monitor.h"
 #include "process_close.h"
@@ -290,6 +291,11 @@ JNIEXPORT void SHELL(nativeSetDpadMenus)(JNIEnv*, jclass, jboolean on) {
 
 JNIEXPORT jboolean SHELL(nativeGameRunning)(JNIEnv*, jclass) { return g_shell_ready.load() ? JNI_TRUE : JNI_FALSE; }
 
+// Replacements registered from DOL_AURORA_TEXTURE_PACK at start, or -1 without a pack (#336).
+JNIEXPORT jlong SHELL(nativeTexturePackReplacements)(JNIEnv*, jclass) {
+    return static_cast<jlong>(dol_aurora_texture_pack_replacements());
+}
+
 // Better Wind Waker's option at position: {name, title, default_on, on}, or
 // null past the last one (runtime/host/src/game_options.h).
 JNIEXPORT jobjectArray SHELL(nativeGameOption)(JNIEnv* env, jclass, jint position) {
@@ -457,7 +463,8 @@ JNIEXPORT jstring SHELL(nativeDiscPrepare)(JNIEnv* env, jclass, jstring iso, jst
         char err[512] = {0};
         if (bluewake_disc_check(iso_path, err, sizeof err) != 0) {
             reason = err;
-        } else if (bluewake_disc_prepare(iso_path, dir_path, nullptr, nullptr, err, sizeof err) != 0) {
+        } else if (bluewake_disc_prepare(iso_path, dir_path, nullptr, nullptr, nullptr, nullptr, err,
+                                        sizeof err) != 0) {
             reason = err;
         }
     }

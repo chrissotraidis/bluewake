@@ -277,14 +277,22 @@ Everything the panel shows is read while it is on and nothing while it is off, s
 with the panel off and the panel as the only difference is a fair comparison. A value the
 machine or the renderer does not report is a dash, never a zero:
 
-- The graphics card's load, memory, temperature, power and clock come from the driver's own
-  counters in `sysfs` (`gpu_busy_percent`, `mem_info_vram_*`, the `hwmon` beside the card).
-  A driver that reports none of them — NVIDIA on Linux, or a driver with no such counters —
-  leaves those lines at "-".
+- On Linux, the graphics card's load, memory, temperature, power and clock come from the
+  driver's own counters in `sysfs` (`gpu_busy_percent`, `mem_info_vram_*`, `mem_info_gtt_*`
+  for APUs, and the `hwmon` beside the card). A driver that reports none of them (such as
+  NVIDIA on Linux without sysfs counters) leaves those lines at "-".
+- On Windows, CPU model comes from the registry, CPU total and game load come from
+  `GetSystemTimes` / `GetProcessTimes`, RAM comes from `GlobalMemoryStatusEx` /
+  `K32GetProcessMemoryInfo`, GPU name and VRAM or shared APU memory come from DXGI
+  (`IDXGIAdapter3::QueryVideoMemoryInfo`, labeling integrated GPUs `SHARED`), and 3D GPU
+  utilization comes from PDH (`\GPU Engine(*engtype_3D)\Utilization Percentage`).
+- On macOS, CPU model, load and RAM come from `sysctl`, Mach (`host_processor_info`,
+  `host_statistics64`, `task_info`) and `getrusage`, and GPU model, utilization and VRAM or
+  unified memory come from IOKit (`IOAccelerator` `PerformanceStatistics`).
 - The panel's per-frame renderer lines (GPU busy time, pipeline and shader waits, texture
   uploads) are not in it yet: the host cannot read them, and they need a query from the
   renderer (issue #536).
-- A Mac has the rate and the frame times, and dashes for the machine.
 
-The numbers come from `runtime/host/src/perf_monitor.c` (rate, frame times, the machine) and
-the panel's drawing from `runtime/host/src/perf_overlay.h`.
+The numbers come from `runtime/host/src/perf_monitor.c` (rate, frame times, the machine),
+verified across platforms by `tests/perf_monitor_platform_test.cpp`, and the panel's drawing
+comes from `runtime/host/src/perf_overlay.h`.

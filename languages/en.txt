@@ -114,7 +114,7 @@ setting.BLUEWAKE_SHADERS_FIRST.note = At start, wait until the shaders from earl
 setting.DOL_AURORA_FULLSCREEN.label = Start in fullscreen
 
 setting.DOL_AURORA_RENDER_SCALE.label = Render resolution
-setting.DOL_AURORA_RENDER_SCALE.note = Each step draws the game's own picture that many times larger. Window follows the window's pixels.
+setting.DOL_AURORA_RENDER_SCALE.note = Each step draws the game's own picture that many times larger. Window follows the window's pixels. 5x and above need a strong GPU and look sharper mostly on 1440p screens and larger.
 
 setting.DOL_AURORA_FRAME_INTERP.label = Smooth Motion (experimental)   (F10)
 
@@ -135,6 +135,19 @@ setting.DOL_AURORA_GAME_DOF_START.label = Distance blur starts
 setting.DOL_AURORA_GAME_DOF_START.note = How far out the blur starts, as a multiple of where the game starts it (1.00x), just past what the camera looks at.
 
 setting.BLUEWAKE_MODS.label = Better Wind Waker
+
+setting.BLUEWAKE_HUD_UPPER_LEFT.label = Upper left: hearts and magic
+setting.BLUEWAKE_HUD_UPPER_LEFT.group = HUD
+
+setting.BLUEWAKE_HUD_UPPER_RIGHT.label = Upper right: the buttons
+
+setting.BLUEWAKE_HUD_LOWER_LEFT.label = Lower left: the minimap
+setting.BLUEWAKE_HUD_LOWER_LEFT.note = Map only keeps the minimap and takes away the D-pad cross and its labels.
+
+setting.BLUEWAKE_HUD_LOWER_RIGHT.label = Lower right: rupees and keys
+
+setting.BLUEWAKE_HUD_DYNAMIC.label = Dynamic HUD
+setting.BLUEWAKE_HUD_DYNAMIC.note = The corners left shown fade out when nothing needs them and come back when something does: the hearts and magic when they change, the buttons when you use an item, both in a fight or locked on; rupees and keys when you get or spend them; the D-pad cross when you press the D-pad. The minimap stays. Needs Better Wind Waker on.
 
 setting.BLUEWAKE_STAGE_SELECT_TOGGLE.label = Developers' stage select (F7)
 setting.BLUEWAKE_STAGE_SELECT_TOGGLE.note = F7 during play opens the menu the developers used to jump to any room, from your own file; F7 in the menu goes back. On a controller, Back (View on Xbox, Share or Create on PlayStation) opens these settings and the button below does the same. Off by default.
@@ -262,6 +275,10 @@ setting.DOL_AURORA_GAME_DOF_FAST.note = Experimental. With Distance blur set to 
 
 setting.DOL_AURORA_EFFECT_MASK_FAST.label = Faster effects mask
 setting.DOL_AURORA_EFFECT_MASK_FAST.note = Experimental. With the HD look's shadows or shading on, the sprays, sparks and smoke of a scene are drawn again at half size instead of full size to keep the shading off them. Their edges can differ very slightly. Off by default; measured on a Steam Deck. Takes effect when BlueWake starts again.
+
+setting.BLUEWAKE_ART_FIXES.label = Art fixes for flags, banners and capes (testing)
+setting.BLUEWAKE_ART_FIXES.note = Draws the reefs', Forsaken Fortress's and the cannon boats' flags, the floating barrels' banners, Darknut's and Phantom Ganon's capes and the goal flag with their own art instead of noise. Off by default while it is tested. Needs a build with mods. Takes effect when BlueWake starts again.
+setting.BLUEWAKE_ART_FIXES.group = Fixes
 
 setting.BLUEWAKE_MENU_PAUSES.label = Pause the game while the menu is open
 setting.BLUEWAKE_MENU_PAUSES.group = The menu

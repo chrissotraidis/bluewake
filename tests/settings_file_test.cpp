@@ -114,7 +114,7 @@ int main() {
     assert(bw_settings::convert_old_windows(loose, pack));
     const auto l = values_of(loose);
     assert(l.at("BLUEWAKE_CLIMB") == "1" && l.at("BLUEWAKE_HD_LOOK") == "1" && l.at("DOL_AURORA_SHOW_FPS") == "0");
-    assert(l.at("DOL_AURORA_RENDER_SCALE") == "4" && l.at("DOL_AURORA_FORCE_ANISO") == "1");
+    assert(l.at("DOL_AURORA_RENDER_SCALE") == "8" && l.at("DOL_AURORA_FORCE_ANISO") == "1");
     assert(l.at("BLUEWAKE_ASPECT") == "4:3" && l.at("BLUEWAKE_HAPTICS") == "enhanced");
     assert(l.at("DOL_AURORA_FRAME_INTERP_STEPS") == "3");
 

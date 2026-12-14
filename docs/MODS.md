@@ -13,7 +13,7 @@ effect the next time BlueWake starts, and none of them changes your saves.
 | Widescreen 21:9 · 3440x1440 | The same code recomputed for the 2.3889 shape 3440x1440 ultrawides are (Windows, Linux, Mac) | Nothing; it is built in |
 | Native cutscene framing | In widescreen, cutscenes fill the screen instead of a strip between black bars, as Wind Waker HD shows them, and the opening legend keeps its shape instead of being stretched (Windows, Linux, Mac) | Nothing; it is built in |
 | HD Textures | Replaces the game's textures with a Dolphin-format pack, such as [Hypatia's HD pack](https://forums.dolphin-emu.org/Thread-hypatia-s-tloz-the-wind-waker-hd-pack-v2-0001a) or [the textures from your own Wind Waker HD disc](WWHD_TEXTURES.md) | The pack's `tex1_…` images: on iPhone and iPad in `Documents/BlueWake/Load/Textures/GZLE01` (Install Texture Pack… copies them there); on the desktop, any folder picked with Choose texture pack folder… |
-| Better Wind Waker | [Better Wind Waker](https://github.com/WideBoner/betterww)'s quality-of-life changes from Wind Waker HD, each its own setting: Swift or Brisk Sail, instant text, faster rolling, grappling, block pushing, climbing and crawling, Tingle Chests without the Tuner, an unrestricted boat, no song replays, turning while swinging, a faster Ballad of Gales, skipping the opening movie, an inverted camera, a revealed sea chart. With them, BlueWake's own switches: the sea compass (on, the red end points the way you're sailing, on a north-up dial, as in Wind Waker HD); no heart pulsing, where the HUD's heart no longer beats and its low-health beat with it; and its shorter Triforce quest: five chests that held Triforce Charts give their shards, as in Wind Waker HD | Nothing; it is built in |
+| Better Wind Waker | [Better Wind Waker](https://github.com/WideBoner/betterww)'s quality-of-life changes from Wind Waker HD, each its own setting: Swift or Brisk Sail, instant text, faster rolling, grappling, block pushing, climbing and crawling, Tingle Chests without the Tuner, an unrestricted boat, no song replays, turning while swinging, a faster Ballad of Gales, skipping the opening movie, an inverted camera, a revealed sea chart. With them, BlueWake's own switches: the sea compass (on, the red end points the way you're sailing, on a north-up dial, as in Wind Waker HD); no heart pulsing, where the HUD's heart no longer beats and its low-health beat with it; and its shorter Triforce quest: five chests that held Triforce Charts give their shards, as in Wind Waker HD. With it on, the [HUD](#hud) settings: hide each corner of the HUD, or fade it until it's needed | Nothing; it is built in |
 
 On the iPad, `Documents/BlueWake` is **On My iPad › BlueWake › BlueWake** in the Files app.
 
@@ -54,9 +54,11 @@ each part does.
 (3× resolution, about 530 MB of PNG files) fits comfortably; the full-size PC builds need several GB of
 memory. Copy the folder of `tex1_…` images (in Hypatia's pack, the `GZL` folder) into
 `Load/Textures/GZLE01`, turn on *HD Textures* and restart. Subfolders are searched, `_mipN`
-sidecar mipmaps are used, and PNG and DDS files both work. The menu shows how many textures it found. On the desktop, **Choose texture pack folder…** uses a
-pack where it is, with nothing copied, and the line under the count says how many the renderer loaded when BlueWake
-started (none, in red, when no file is named like a GZLE01 texture).
+sidecar mipmaps are used, and PNG and DDS files both work. Once started with a pack on, the menu shows how many
+textures the renderer actually loaded alongside the on-disk count (including on iPhone, iPad and Android). On the
+desktop, **Choose texture pack folder…** uses a pack where it is, with nothing copied: the status line is green when
+the renderer loaded replacements from the active folder, amber while a newly chosen folder waits for the next launch,
+red when the folder is empty or 0 textures loaded (with why), and grey when off.
 
 Two switches under it, on Mac, Linux and Windows, both off until turned on and both for the next launch:
 
@@ -136,6 +138,65 @@ values and changed message data. BlueWake does the same things at runtime, from
 
 Better Wind Waker's other changes are left out: its randomizer fixes, the custom player model and colours,
 random enemy colours and the title and memory-card art.
+
+## Art fixes
+
+**F1 › Config › Fixes › Art fixes for flags, banners and capes (testing)** (`BLUEWAKE_ART_FIXES=1`), off by
+default until each platform has been checked, and read when BlueWake starts. It draws the reefs', Forsaken
+Fortress's and the cannon boats' flags, the floating barrels' banners, Darknut's and Phantom Ganon's capes and
+the goal flag with their own art instead of noise (#545).
+
+Those four modules (`d_a_majuu_flag`, `d_a_obj_buoyflag`, `d_a_mant`, `d_a_goal_flag`) hand GX a pointer to art
+in their own data. GX keeps only the address's low bits, and these modules are linked below 0xC1800000, so the
+cut address is real game memory and the art is read from whatever the heap holds there. (Modules linked higher
+need nothing: their cut address lands past the retail 24 MiB, where the host looks it up as a module's.)
+
+The fix is built like Better Wind Waker's options, in the mods step, so the base translation and its verified
+digest don't change. `mods/moduleart/options.txt` puts a hook before each of the four modules' 26 calls to
+`GXInitTexObj`, `GXInitTexObjCI`, `GXInitTlutObj` and `GXSetArray`; the RELs are translated with those hooks,
+and the four chunks that hold them are the `moduleart` mod's variants, applied when the switch is on. The hook
+(`game_options.c`) moves the art's pointer, when it is one of the four modules' own data, to a window the host
+keeps for GX over the same bytes, one 64 KiB page a module from 0xC1F90000 (`host_art_fix_windows` in
+`main.c`). The window is in the host's registry only: the game never sees it, and save states don't hold it. Its
+cut address is past the retail 24 MiB too, where `host_graphics_guest_resolve` reads it as a module's. The
+option is an `always` one: it has no switch of its own and isn't listed with Better Wind Waker's. A build
+without mods has no `moduleart` chunks, and the switch does nothing there.
+
+## HUD
+
+BlueWake's own (#675), under **Mods › HUD**, with Better Wind Waker on (its site list carries the HUD's
+hook). Every row at its default is the game's own HUD; changes take effect at once.
+
+| Row | Choices |
+|---|---|
+| Upper left: hearts and magic | Shown, Hidden |
+| Upper right: the buttons (R, B, A, X, Y, Z, their counts and arrows, and the camera icons under them) | Shown, Hidden |
+| Lower left: the minimap (with the D-pad cross and its labels, the wind arrow, the sea compass and clock) | Shown, **Map only** (the minimap without the D-pad cross and its labels), Hidden |
+| Lower right: rupees and keys | Shown, Hidden |
+| Dynamic HUD | On or off |
+
+With **Dynamic HUD** on, the corners left shown fade out when nothing needs them and come back when
+something does: the hearts and magic when they change (damage, healing, a heart container, magic used,
+Medli's or Makar's flight); the buttons when X, Y or Z is pressed; a camera icon under them (free camera, looking around) on its own
+when it comes on or changes, and with the buttons; both upper corners in a fight or when
+locked on; the rupees and keys together when they are counted up or down, got or spent; the D-pad cross
+when the D-pad is pressed or the cross changes its layout. A corner fades in as the game fades its own
+(five frames), stays about three seconds after the last reason and fades out over about half a second.
+The three seconds count only while the game itself shows that corner, so after a fall and respawn, or a
+cutscene, the corner still gets its full three seconds once the game's HUD is back. Corners on screen
+together fade out together: a reason for one keeps every corner already showing up for as long.
+The minimap itself never fades. Paused, the game's HUD is left as it is.
+
+"In a fight" is the battle music's own test: each frame `dAttention_c::runSoundProc` finds the nearest
+enemy inside its battle range (`mEnemyDistance`, 10000 when there is none), which also covers most bosses.
+
+How: one native hook (`hook_hud`, id 9) at `dMeter_gaugeAlpha`, the meter's last step each game frame.
+Every HUD pane's alpha for the frame is decided by then, as a byte in its `fopMsgM_pane_class`; the hook
+scales the panes of each corner, the hearts' and magic's alpha that the function is about to apply, the
+minimap's own (`dMap_c::mAlpha`) and its camera icons', and the HUD's particles (the rupees' sparkle, the
+item buttons' arrow and Forest Water glows) through each emitter's global alpha. It only ever lowers what the game shows, so cutscenes, menus and
+item gets keep their own dims. The hook's switch is a `hud` option in `mods/betterww/options.txt` that is
+on with the mod and left out of Better Wind Waker's list.
 
 ## How code mods work in a static recompilation
 

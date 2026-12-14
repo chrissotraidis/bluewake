@@ -1,6 +1,6 @@
 # What we're doing
 
-The dated plan, and the five-step loop every session follows. Owner: Chris. Updated November 22, 2026. The ranked
+The dated plan, and the five-step loop every session follows. Owner: Chris. Updated December 13, 2026. The ranked
 backlog is [PRIORITIES.md](PRIORITIES.md), the speed strategy and its runbook are [PERFORMANCE.md](PERFORMANCE.md),
 and the standards everything is held to are in [DIRECTION.md](DIRECTION.md). The daily sections from October 11 to
 15, with every measurement, are kept in [status/GOAL_LOOP_2026-10-15.md](status/GOAL_LOOP_2026-10-15.md).
@@ -30,6 +30,48 @@ The full reasoning is in [PERFORMANCE.md](PERFORMANCE.md#the-plan). In short:
 | 1. Lean what we have, and catch up with Elliott | 0.7.0 and the next two weeks | Lean block copies (the default since 0.7.0), draw fusion, his faster loads and natives rounds 4, 5 and 7, his upload changes, hidden symbols, Smooth Motion pacing | Faster on the benchmark, and the game plays the same |
 | 2. Behavior, not cycles | 0.8 (weeks) | Lighter timing, natives that remove round trips, cached display lists | The benchmark, and plays the same |
 | 3. Follow the decompilation | Months | Natives compiled from its source, drawing at the GX/J3D API level, matched scenes ported | Each piece checked against the recompilation |
+
+## December 13 — 0.14.0, build 16 published
+
+Chris confirmed `884b1d8dc137cf36ab14db37888144c980e230f2` as the replacement freeze. It adds only the
+keyboard Swap fix (#703) to `e90ebaca` and keeps RecompCore `a91a816ad7`. Main includes the later Picto Box
+change. The public tag points to the freeze commit.
+
+The [desktop results](status/WINDOWS_BUILD_0.14.0.md) and [release record](status/RELEASE_0.14.0.md)
+are merged (#704, #705). All five downloads match the public checksums. The pre-tag PadMint player check
+passed in 2 h 49 min 11 s. After [PadMint #326](https://github.com/chrissotraidis/padmint/pull/326)
+fixed the help-link audit, the public player check passed in 1 h 43 min 24 s. Both used Apple Python 3.9.6.
+The player guides are live (#706). Two Windows hands-on checks remain unverified, covering
+controller shortcuts and right-stick behavior, and the Distance blur starts arrow/D-pad step.
+
+Highlights since 0.13.0: the Wind
+Waker-styled desktop settings menu (#618), Mods › HUD & Dynamic HUD (#695, #675), render resolution up to 8x (#680,
+#544), opt-in art fixes for low-linked modules (#584, #545), full keyboard remapping with Swap/Clear (#686, #692,
+#683), controller Back+X/Y save-state hotkeys (#687, #357), the bomb/dialogue right-stick zoom-latch fix (#691, #644),
+texture pack load status across desktop/iOS/Android (#696, #336), F9 Windows GPU/APU & macOS IOKit performance counters
+(#697, #535), the Smooth Motion quit-crash fix (#685, #656), RecompLauncher packaging & `RECOMPLAUNCHER_DATA` (#694,
+#671), Linux SteamOS library shortcut (#626, #581), Android performance panel (#559) & HD texture importer (#347), and
+builder/packager fixes (#681, #684, #698, #699). The [release record](status/RELEASE_0.14.0.md) lists every change and
+check.
+
+| Next, in order | Evidence and scope | Done when |
+| --- | --- | --- |
+| Release follow-up | [Release checklist](RELEASING.md#after-publishing), steps 11–12 | Ask reporters to confirm fixes and check new reports December 14 and around December 16 |
+| Next release (0.15.0): #677, #648, #551 (#342 already merged post-freeze as `d9dd8220`) | #677 (Less input delay; Windows D3D12 verified Dec 11, needs author rebase); #648 (menu translations + `pt-br.txt`, needs rebase after #618); #551 (`GXSetDrawDone` overlap after `RecompCore#75`) | Rebased / decided, checked, then merged |
+
+## December 1: 0.13.0 published
+
+0.13.0 (build 15) is out, from `c4167ab`. The Windows zip and the AppImage from Chris's PC (#673) passed the release
+gate on the Mac, and every file downloads without signing in and matches `SHA256SUMS`. README and the guides name
+its downloads (#641). The [release record](status/RELEASE_0.13.0.md#after-publishing) has the checks after
+publishing. The reporters of #621, #657, #620, #619, #336 and #535 were asked to confirm.
+
+| Next, in order | Evidence and scope | Done when |
+| --- | --- | --- |
+| Reports since publishing | Every issue and comment since December 1, PadMint's issues and Discord (RELEASING.md line 11) | Read on December 2 and about December 4, each report recorded |
+| Distance blur starts by keyboard and controller | Scripted arrow presses didn't move the slider on Windows build 15; a person with a keyboard or controller hasn't tried it | Tried by hand on Windows or a Mac: it moves 0.25x a press, or an issue is opened |
+| #657, the stop leaving the pirate ship at Windfall | Very likely #621's trim on a build before #653; asked again on 0.13.0 | The reporter's run on 0.13.0 |
+| Next release: #648, #626, #559, #584 | Each needs one check named on its pull request (a menu on a screen, the Deck run, a phone run, a rebase with hook id 8) | Checked, then merged |
 
 ## November 28: 0.13.0, build 15
 

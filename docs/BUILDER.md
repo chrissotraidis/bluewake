@@ -106,7 +106,8 @@ available. The BlueWake profile bundles two in `scripts/builder/profiles/bluewak
 macOS host: `composite-rt.profdata` (the runtime's dispatch, memory and CPU helpers) and `host.profdata` (the
 app's host code: renderer glue, input, DSP). They contain profiling metadata for runtime and host
 functions, including third-party code, rather than executable instructions. Both pass the automated asset scan; that scan alone is not a
-provenance or licensing determination. `--no-pgo` skips them.
+provenance or licensing determination. `--no-pgo` skips them. They are in LLVM's indexed profile format 12, and an
+Xcode whose `llvm-profdata` can't read that (Xcode 16, #682) builds without them and prints a warning.
 
 The developer's third profile records translated game functions and stays private. The player
 build generates a replacement locally from the player's disc, by default (`--no-train` skips it),

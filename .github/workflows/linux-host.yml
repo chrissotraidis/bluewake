@@ -79,17 +79,22 @@ jobs:
                 bluewake_gather_memory_cache_test \
                 bluewake_guest_alias_lookup_plain_test bluewake_guest_alias_lookup_global_test \
                 bluewake_frame_interp_test bluewake_soft_effects_test \
-                bluewake_linux_disc_test bluewake_disc_space_test bluewake_disc_import_stages_test \
+                bluewake_linux_steam_test bluewake_linux_disc_test bluewake_disc_space_test bluewake_disc_import_stages_test \
                 bluewake_disc_import_cancel_test \
                 bluewake_crash_text_test \
-                bluewake_launch_marker_test bluewake_settings_state_test bluewake_settings_table_test bluewake_i18n_test bluewake_settings_file_test \
-                bluewake_save_state_test bluewake_host_state_save_failure_test bluewake_card_state_loaded_test bluewake_restart_request_test \
-                bluewake_dvd_completion_test bluewake_cache_flush_fallback_test bluewake_wwhd_import_job_test bluewake_wwhd_disc_image_test bluewake_wwhd_disc_crypto_test bluewake_wwhd_wiiu_disc_test bluewake_wwhd_cancellation_test bluewake_wwhd_output_staging_test bluewake_wwhd_native_import --parallel 2
+bluewake_launch_marker_test bluewake_settings_state_test bluewake_settings_table_test bluewake_texture_pack_status_test bluewake_perf_monitor_platform_test bluewake_i18n_test bluewake_settings_file_test bluewake_input_remap_test \                bluewake_save_state_test bluewake_host_state_save_failure_test bluewake_card_state_loaded_test bluewake_restart_request_test \
+                bluewake_dvd_completion_test bluewake_cache_flush_fallback_test bluewake_gxcore_picto_peek_pixels_test bluewake_wwhd_import_job_test bluewake_wwhd_disc_image_test bluewake_wwhd_disc_crypto_test bluewake_wwhd_wiiu_disc_test bluewake_wwhd_cancellation_test bluewake_wwhd_output_staging_test bluewake_wwhd_native_import --parallel 2
               test -f build/linux-host/bluewake
               if find build/linux-host -name "gGZLE01_recomp*" | grep -q .; then
                 echo "Unexpected personal game module"; exit 1
               fi
               ctest --test-dir build/linux-host --output-on-failure -R "^bluewake_"
+              cmake -S linux -B build/linux-extractor -G Ninja \
+                -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+                -DBLUEWAKE_LINUX_EXTRACTOR_ONLY=ON
+              cmake --build build/linux-extractor --target bluewake_disc_extract --parallel 2
+              test -f build/linux-extractor/bluewake_disc_extract
+              python3 -m unittest tests/test_padmint_module.py -v
             '
       - name: Package and validate a disc-free AppImage fixture
         run: |
@@ -109,11 +114,15 @@ jobs:
                 build/appimage-ci/BlueWake-CI-Fixture-x86_64.AppImage 2.39
               build/appimage-ci/BlueWake-CI-Fixture-x86_64.AppImage --help
               test -s build/appimage-ci/BlueWake-CI-Fixture-x86_64.AppImage.zsync
-              # The stage select reads its English names beside the executable.
+              # The stage select reads its English names beside the executable,
+              # and RecompLauncher reads recomplauncher.json at the AppDir root.
               names=$(mktemp -d)
               (cd "$names" && /src/build/appimage-ci/BlueWake-CI-Fixture-x86_64.AppImage --appimage-extract \
                 "usr/bin/stage_select/*" >/dev/null)
+              (cd "$names" && /src/build/appimage-ci/BlueWake-CI-Fixture-x86_64.AppImage --appimage-extract \
+                "recomplauncher.json" >/dev/null)
               cmp "$names/squashfs-root/usr/bin/stage_select/names.tsv" config/stage_select/names.tsv
+              cmp "$names/squashfs-root/recomplauncher.json" recomplauncher.json
               rm -rf "$names"
             '
           # The synthetic module only proves that packaging and ABI checks work.

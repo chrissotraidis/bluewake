@@ -31,9 +31,16 @@ enum {
 
 static CPUState* g_cpu;
 static atomic_bool g_touch_down;
+static atomic_int g_sprint_key = SDL_SCANCODE_LSHIFT;
+static atomic_int g_sprint_alt_key = SDL_SCANCODE_RSHIFT;
 
 void bluewake_sprint_touch(bool down) {
     atomic_store_explicit(&g_touch_down, down, memory_order_relaxed);
+}
+
+void bluewake_sprint_set_keys(int primary_scancode, int secondary_scancode) {
+    atomic_store_explicit(&g_sprint_key, primary_scancode, memory_order_relaxed);
+    atomic_store_explicit(&g_sprint_alt_key, secondary_scancode, memory_order_relaxed);
 }
 static double g_factor = 1.5; // BLUEWAKE_SPRINT_SPEED; 1 or less: off
 static bool g_sprinting;
@@ -108,11 +115,13 @@ static bool shift_held(void) {
         return true;
     if (g_retrace >= g_test_start && g_retrace < g_test_start + g_test_length)
         return true;
+    const int primary = atomic_load_explicit(&g_sprint_key, memory_order_relaxed);
+    const int secondary = atomic_load_explicit(&g_sprint_alt_key, memory_order_relaxed);
     int count = 0;
     const bool* keys = SDL_GetKeyboardState(&count);
     return keys != NULL &&
-           ((count > SDL_SCANCODE_LSHIFT && keys[SDL_SCANCODE_LSHIFT]) ||
-            (count > SDL_SCANCODE_RSHIFT && keys[SDL_SCANCODE_RSHIFT]));
+           ((primary > SDL_SCANCODE_UNKNOWN && primary < count && keys[primary]) ||
+            (secondary > SDL_SCANCODE_UNKNOWN && secondary < count && keys[secondary]));
 }
 
 // Any connected controller: its left stick's click, and how far that stick is

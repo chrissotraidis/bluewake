@@ -244,6 +244,7 @@ target_compile_definitions(BlueWake PRIVATE BLUEWAKE_HAS_DSP_ADAPTER=1)
 target_link_libraries(BlueWake PRIVATE bluewake_dsp_adapter)
 
 if(BLUEWAKE_WINDOWS_REGRESSION_TESTS)
+    include("${BLUEWAKE_REPO_ROOT}/cmake/picto_peek_test.cmake")
     # Run manually against two private own-disc modules; no game code in CI.
     add_executable(bluewake_fast_blocks_test EXCLUDE_FROM_ALL ${BLUEWAKE_REPO_ROOT}/tests/fast_blocks_test.c)
     target_include_directories(bluewake_fast_blocks_test PRIVATE
@@ -574,6 +575,27 @@ add_executable(bluewake_settings_file_test ${BLUEWAKE_REPO_ROOT}/tests/settings_
 target_compile_features(bluewake_settings_file_test PRIVATE cxx_std_20)
 target_include_directories(bluewake_settings_file_test PRIVATE ${GXRUNTIME_DIR}/graphics/aurora/include)
 add_test(NAME bluewake_settings_file_test COMMAND bluewake_settings_file_test)
+
+add_executable(bluewake_texture_pack_status_test ${BLUEWAKE_REPO_ROOT}/tests/texture_pack_status_test.cpp)
+target_compile_features(bluewake_texture_pack_status_test PRIVATE cxx_std_20)
+add_test(NAME bluewake_texture_pack_status_test COMMAND bluewake_texture_pack_status_test)
+
+add_executable(bluewake_perf_monitor_platform_test
+    ${BLUEWAKE_REPO_ROOT}/tests/perf_monitor_platform_test.cpp
+    ${BLUEWAKE_HOST_SRC}/perf_monitor.c)
+target_compile_features(bluewake_perf_monitor_platform_test PRIVATE cxx_std_20)
+target_include_directories(bluewake_perf_monitor_platform_test PRIVATE ${BLUEWAKE_HOST_SRC})
+target_compile_options(bluewake_perf_monitor_platform_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME bluewake_perf_monitor_platform_test COMMAND bluewake_perf_monitor_platform_test)
+set_tests_properties(bluewake_perf_monitor_platform_test PROPERTIES TIMEOUT 30)
+
+add_executable(bluewake_input_remap_test ${BLUEWAKE_REPO_ROOT}/tests/input_remap_test.cpp)
+target_compile_features(bluewake_input_remap_test PRIVATE cxx_std_20)
+target_include_directories(bluewake_input_remap_test PRIVATE ${GXRUNTIME_DIR}/graphics/aurora/include)
+target_compile_options(bluewake_input_remap_test PRIVATE ${BLUEWAKE_COMPAT_FORCE_INCLUDE})
+target_link_libraries(bluewake_input_remap_test PRIVATE bluewake_posix_compat ${AURORA_SDL3_TARGET})
+add_test(NAME bluewake_input_remap_test COMMAND bluewake_input_remap_test)
+set_tests_properties(bluewake_input_remap_test PROPERTIES TIMEOUT 15)
 
 
 add_executable(bluewake_launch_marker_test ${BLUEWAKE_REPO_ROOT}/tests/launch_marker_test.c)

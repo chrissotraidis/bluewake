@@ -1,0 +1,270 @@
+# O menu de configurações do BlueWake em português do Brasil.
+#
+# Feito a partir de languages/en.txt (PR #648). Coloque este arquivo na pasta
+# languages, ao lado do arquivo de configurações, e escolha-o em
+# F1 > Config > Idioma. Uma linha que faltar continua em inglês.
+
+language.name = Português (Brasil)
+
+# O texto do próprio menu.
+language.english = English
+language.system = Sistema (%s)
+language.too_many = Há %d catálogos a mais do que esta lista consegue mostrar (ela mostra os 14 primeiros). Tire da pasta os que você não usa.
+menu.experimental = Experimental
+menu.experimental_note = Desligado por padrão, e ainda em teste.
+menu.off_while = Desligado enquanto "%s" estiver ativo.
+menu.turn_on = Ligue "%s" para mudar isto.
+tab.config = Config.
+tab.controls = Controles
+tab.display = Imagem
+tab.gameplay = Jogo
+tab.mods = Mods
+
+# Cada opção, na ordem em que o menu mostra.
+
+setting.DOL_AURORA_TEXTURE_PACK.label = Texturas HD
+
+setting.BLUEWAKE_TEXTURE_PACK_KEEP_TABLES.label = Manter as tabelas de sombreado do jogo
+setting.BLUEWAKE_TEXTURE_PACK_KEEP_TABLES.note = As versões do pacote para as tabelas que o jogo usa para sombrear ficam de fora, então o cabelo do Link e o metal mantêm as sombras do jogo. O pacote da Hypatia muda essas tabelas.
+
+setting.BLUEWAKE_TEXTURE_DUMPS.label = Salvar as texturas que faltam no pacote
+setting.BLUEWAKE_TEXTURE_DUMPS.note = Para quem faz pacotes: cada textura que não tem arquivo no pacote é citada no log e salva uma vez como .dds editável em texture_dumps, na pasta de dados do BlueWake.
+
+setting.BLUEWAKE_ASPECT.label = Tela larga
+
+setting.BLUEWAKE_NATIVE_CUTSCENE_FRAMING.label = Enquadramento original das cenas
+setting.BLUEWAKE_NATIVE_CUTSCENE_FRAMING.note = Na tela larga, as cenas ocupam a tela toda sem faixas pretas, e a lenda do início não fica esticada.
+
+setting.BLUEWAKE_HD_LOOK.label = Visual do Wind Waker HD   (F2)
+setting.BLUEWAKE_HD_LOOK.note = O visual da versão HD, refeito parte por parte. As opções abaixo desligam cada parte separadamente. Desligado por padrão.
+
+setting.BLUEWAKE_HD_DISTANT_ISLANDS.label = Ilhas no horizonte vistas de mais longe
+
+setting.BLUEWAKE_HD_AO.label = Sombreado suave (oclusão de ambiente)
+
+setting.BLUEWAKE_HD_CLOUD_SHADOWS.label = Sombras das nuvens ao ar livre
+
+setting.BLUEWAKE_HD_EDGE_LIGHT.label = Luz nas bordas ao ar livre
+
+setting.BLUEWAKE_HD_TORCH_LIGHT.label = Luz das tochas
+
+setting.BLUEWAKE_HD_FAR_BLUR.label = Distância suave (desfoque ao longe)
+
+setting.BLUEWAKE_HD_BLOOM.label = Brilho (bloom)
+
+setting.BLUEWAKE_HD_CLOUDS.label = Nuvens do HD no céu
+setting.BLUEWAKE_HD_CLOUDS.note = As nuvens suaves do céu do Wind Waker HD, tiradas das texturas HD. Um pacote importado antes desta opção existir precisa ser importado de novo.
+
+setting.BLUEWAKE_HD_SKY.label = Céu e luz do HD
+setting.BLUEWAKE_HD_SKY.note = As cores do Wind Waker HD em cada lugar, o sol mais forte e o pôr do sol mais cedo. Um pacote importado antes desta opção existir precisa ser importado de novo.
+setting.BLUEWAKE_HD_SKY.experimental = Conferido no Linux (Vulkan) comparando com o Wind Waker HD em Windfall ao longo do dia, e em cada lugar da seleção de fases uma vez ao meio-dia; ainda não no Windows nem no Mac.
+
+setting.BLUEWAKE_HD_SKY_MODELS.label = Camadas de névoa e nuvens mais altas do HD
+
+setting.BLUEWAKE_HD_SKY_LINEAR.label = Cores do amanhecer e do entardecer do HD (misturadas em luz linear)
+
+setting.BLUEWAKE_HD_SUNLIGHT.label = Luz do sol do HD
+setting.BLUEWAKE_HD_SUNLIGHT.note = O quanto o sol do HD deixa o cenário e o Link mais claros.
+
+setting.BLUEWAKE_HD_SUN_SHADOWS.label = Sombras do sol ao ar livre (do visual HD)
+setting.BLUEWAKE_HD_SUN_SHADOWS.experimental = Feitas com um mapa de sombras, então o que está fora da tela também faz sombra. Jogado no Linux (Vulkan) e no Windows (Direct3D 12); ainda não no Mac.
+
+setting.BLUEWAKE_HD_SHADOW_STRENGTH.label = Escuridão das sombras do sol
+
+setting.BLUEWAKE_HD_LIGHT.label = Luz e sombras do próprio Wind Waker HD
+setting.BLUEWAKE_HD_LIGHT.note = As sombras do HD, a luz nos personagens, o brilho, o sombreado suave, as sombras das nuvens, a luz de contorno e o desfoque ao longe, no lugar das do visual. Precisa das texturas HD importadas do seu disco HD.
+setting.BLUEWAKE_HD_LIGHT.experimental = Jogado no Windows (Direct3D 12) e no Linux (Vulkan) comparando com o Wind Waker HD no Cemu; ainda não no Mac.
+
+setting.BLUEWAKE_HD_LIGHT_SHADOWS.label = Sombras do sol e sombreado do HD
+
+setting.BLUEWAKE_HD_LIGHT_CHARACTERS.label = Luz do HD nos personagens
+setting.BLUEWAKE_HD_LIGHT_CHARACTERS.note = Precisa do céu e luz do HD para as cores.
+
+setting.BLUEWAKE_HD_LIGHT_BLOOM.label = Brilho do HD
+
+setting.BLUEWAKE_HD_LIGHT_AO.label = Sombreado suave do HD
+
+setting.BLUEWAKE_HD_LIGHT_CLOUD_SHADOWS.label = Sombras das nuvens do HD
+
+setting.BLUEWAKE_HD_LIGHT_RIM.label = Luz de contorno do HD
+setting.BLUEWAKE_HD_LIGHT_RIM.note = Substitui a luz nas bordas, então precisa dela ligada.
+
+setting.BLUEWAKE_HD_LIGHT_FAR_BLUR.label = Desfoque ao longe do HD
+
+setting.DOL_AURORA_SHOW_FPS.label = Mostrar os quadros por segundo   (F9)
+
+setting.BLUEWAKE_PERF_OVERLAY.label = Painel de desempenho
+setting.BLUEWAKE_PERF_OVERLAY.note = Desligado: só os quadros por segundo. Completo: um painel no canto com o tempo de cada quadro e um gráfico, o uso do processador, da memória e da placa de vídeo, temperaturas, consumo e frequências, e a escala da imagem. O F9 alterna entre os três.
+
+setting.DOL_AURORA_ASPECT_FIT.label = Manter o formato da imagem (faixas pretas em vez de esticar)
+
+setting.BLUEWAKE_PICTO_CROP.label = Fotos da Picto Box mantêm o formato 4:3 na tela larga
+setting.BLUEWAKE_PICTO_CROP.experimental = Conferido no Windows (Direct3D 12) e no Linux (Vulkan) em 16:9, 16:10 e 21:9; ainda não no Mac.
+
+setting.BLUEWAKE_LOOSE_REL_RETRACES.label = Tempo de carregamento para RELs soltos (o R04 e o R08 do Templo do Vento na seleção de fases)
+setting.BLUEWAKE_LOOSE_REL_RETRACES.experimental = Cada lugar da seleção de fases conferido sem tela no Windows e no Linux; ainda não jogado do começo ao fim, nem no Mac.
+
+setting.BLUEWAKE_PAUSE_UNFOCUSED.label = Pausar quando a janela estiver em segundo plano
+
+setting.BLUEWAKE_SHADERS_FIRST.label = Compilar os shaders antes de jogar
+setting.BLUEWAKE_SHADERS_FIRST.note = Ao abrir, espera os shaders de partidas anteriores ficarem prontos, para nada faltar na imagem na primeira vez que aparece. Senão, eles são feitos enquanto você joga.
+
+setting.DOL_AURORA_FULLSCREEN.label = Abrir em tela cheia
+
+setting.DOL_AURORA_RENDER_SCALE.label = Resolução de renderização
+setting.DOL_AURORA_RENDER_SCALE.note = Cada nível desenha a imagem original do jogo esse número de vezes maior. Janela segue os pixels da janela.
+
+setting.DOL_AURORA_FRAME_INTERP.label = Movimento Suave (experimental)   (F10)
+
+setting.DOL_AURORA_FRAME_INTERP_PACING.label = Movimento Suave com carga pesada contínua
+setting.DOL_AURORA_FRAME_INTERP_PACING.note = Automático pausa os quadros intermediários quando a carga fica pesada por muito tempo. Nunca pausar pode transformar uma pequena trava em um engasgo maior. Reduzir aos poucos (experimental) tira um quadro intermediário de cada vez a partir de 120 Hz, em vez de travar.
+
+setting.DOL_AURORA_FPS_POSITION.label = Posição do FPS
+
+setting.DOL_AURORA_FORCE_ANISO.label = Filtragem de texturas
+
+setting.DOL_AURORA_EDGE_SMOOTHING.label = Suavização de bordas
+setting.DOL_AURORA_EDGE_SMOOTHING.note = Suaviza as bordas serrilhadas da imagem pronta, antes de desenhar o HUD. O FXAA é o mais leve e pode suavizar um pouco os detalhes finos; o SMAA deixa os detalhes mais nítidos e pesa mais. Níveis mais altos suavizam bordas mais fracas e mais longas. Feito para resoluções de renderização mais baixas.
+
+setting.DOL_AURORA_GAME_DOF.label = Desfoque de distância
+setting.DOL_AURORA_GAME_DOF.note = O quanto o jogo desfoca o que está longe. Forte e GameCube fazem diferença em escalas de renderização acima de 1x.
+
+setting.DOL_AURORA_GAME_DOF_START.label = Início do desfoque de distância
+setting.DOL_AURORA_GAME_DOF_START.note = A que distância o desfoque começa, como um múltiplo de onde o jogo começa (1.00x), logo depois do que a câmera está olhando.
+
+setting.BLUEWAKE_MODS.label = Wind Waker melhorado
+
+setting.BLUEWAKE_STAGE_SELECT_TOGGLE.label = Seleção de fases dos desenvolvedores (F7)
+setting.BLUEWAKE_STAGE_SELECT_TOGGLE.note = O F7 durante o jogo abre o menu que os desenvolvedores usavam para ir a qualquer sala, a partir do seu próprio save; o F7 no menu volta. No controle, o Back (View no Xbox, Share ou Create no PlayStation) abre estas configurações e o botão abaixo faz o mesmo. Desligado por padrão.
+
+setting.BLUEWAKE_FOREST_WATER_KEEP_TREES.label = Manter as árvores regadas quando o tempo acabar
+setting.BLUEWAKE_FOREST_WATER_KEEP_TREES.note = A Água da Floresta continua perdendo o efeito. Encha de novo e continue com as árvores que faltam.
+setting.BLUEWAKE_FOREST_WATER_KEEP_TREES.group = Desafio da Água da Floresta
+
+setting.BLUEWAKE_FOREST_WATER_30_MINUTES.label = Tempo de 30 minutos para a Água da Floresta
+setting.BLUEWAKE_FOREST_WATER_30_MINUTES.note = Vale a partir da próxima vez que você pegar a Água da Floresta. As duas opções vêm desligadas.
+
+setting.BLUEWAKE_FAST_FORWARD.label = Transições rápidas (escurecimentos curtos, sem espera na tela preta)
+setting.BLUEWAKE_FAST_FORWARD.group = Portas e saídas
+
+setting.BLUEWAKE_QUICK_DOORS.label = Portas rápidas (sem o Link entrando andando nem a porta fechando atrás)
+
+setting.BLUEWAKE_SAIL_ON_Z.label = Vela no Z (no barco, o Z sobe e desce a vela)
+setting.BLUEWAKE_SAIL_ON_Z.note = Experimental. Só quando o Link está no barco e tem a vela. O item do Z continua o que você escolheu, no barco, em qualquer outro lugar e nos saves. Desligado por padrão.
+setting.BLUEWAKE_SAIL_ON_Z.group = Navegação
+
+setting.BLUEWAKE_CLIMB.label = Escalar paredes (experimental)
+setting.BLUEWAKE_CLIMB.group = Escalada
+
+setting.BLUEWAKE_CLIMB_STAMINA.label = Fôlego para escalar
+
+setting.BLUEWAKE_JUMP_BUTTON.label = Pular e correr (Espaço ou o botão de ombro esquerdo pula; Shift ou apertar o analógico esquerdo corre)
+setting.BLUEWAKE_JUMP_BUTTON.group = Pular e correr
+
+setting.BLUEWAKE_SPRINT_CHOICE.label = Velocidade da corrida
+
+setting.BLUEWAKE_TURBO.label = Acelerar enquanto o Tab estiver apertado
+setting.BLUEWAKE_TURBO.note = Roda o jogo mais rápido que o normal enquanto o Tab estiver apertado: a imagem acompanha, e o som é pulado enquanto ele estiver apertado e volta quando você soltar. Desligado por padrão.
+setting.BLUEWAKE_TURBO.group = Acelerar
+
+setting.BLUEWAKE_TURBO_SPEED.label = Quanto acelerar
+
+setting.BLUEWAKE_PAD_SWAP_AB.label = Botões no padrão da Nintendo
+setting.BLUEWAKE_PAD_SWAP_AB.note = Para controles de Switch e Joy-Cons: A, B, X e Y fazem o que suas letras dizem. Liga sozinho na primeira vez que o BlueWake abre com um deles.
+setting.BLUEWAKE_PAD_SWAP_AB.group = Controle
+
+setting.BLUEWAKE_PAD_SWAP_LR.label = Trocar L e R (os gatilhos)
+
+setting.BLUEWAKE_DPAD_MENUS.label = Direcional move o cursor em Itens e Status da Missão
+
+setting.BLUEWAKE_BACKGROUND_INPUT.label = Controle funciona com outra janela na frente
+setting.BLUEWAKE_BACKGROUND_INPUT.note = O teclado e o mouse ficam com a janela da frente. Com a pausa em segundo plano ligada, o jogo fica esperando mesmo assim.
+
+setting.BLUEWAKE_BUTTON_MAP.label = Botões do controle
+
+setting.BLUEWAKE_KEY_MAP.label = Teclas do teclado
+
+setting.BLUEWAKE_MOUSE_CAMERA.label = Câmera no mouse (clique no jogo para usar)
+
+setting.BLUEWAKE_MOUSE_SENSITIVITY.label = Sensibilidade do mouse
+
+setting.BLUEWAKE_MOUSE_INVERT_Y.label = Inverter cima e baixo do mouse
+
+setting.BLUEWAKE_MOUSE_BUTTONS.label = Botões do mouse
+
+setting.BLUEWAKE_STICK_CAMERA.label = Câmera e mira direto no analógico direito
+setting.BLUEWAKE_STICK_CAMERA.note = Ligado: o analógico direito gira e inclina a câmera na hora, sem suavizar, e apertá-lo entra em primeira pessoa. Desligado: a câmera do GameCube, em que cima/baixo dá zoom. Ainda dando zoom? Aperte L para centralizar a câmera.
+
+setting.BLUEWAKE_STICK_CAMERA_SPEED.label = Velocidade do giro no analógico direito
+
+setting.BLUEWAKE_STICK_AIM.label = O analógico direito também mira (primeira pessoa, itens)
+setting.BLUEWAKE_STICK_AIM.note = Desligado: o analógico direito ainda gira a câmera, e a primeira pessoa e os itens miram com o analógico esquerdo, como no jogo de GameCube.
+
+setting.BLUEWAKE_STICK_AIM_SPEED.label = Velocidade da mira no analógico direito (primeira pessoa, itens)
+
+setting.BLUEWAKE_STICK_ZOOM.label = Segure o analógico direito apertado e mova para cima/baixo para dar zoom
+setting.BLUEWAKE_STICK_ZOOM.note = A pé e no barco; o barco mantém sua própria distância.
+
+setting.BLUEWAKE_STICK_ZOOM_SPEED.label = Velocidade do zoom no controle
+
+setting.BLUEWAKE_STICK_CAMERA_INVERT_X.label = Inverter esquerda e direita do analógico direito
+
+setting.BLUEWAKE_STICK_CAMERA_INVERT_Y.label = Inverter cima e baixo do analógico direito
+
+setting.BLUEWAKE_AIM_INVERT_Y.label = Inverter cima e baixo do analógico esquerdo ao mirar (primeira pessoa, itens)
+
+setting.BLUEWAKE_GYRO_AIM.label = Mira por movimento: mova o controle para mirar (DualSense, DualShock 4, Switch Pro, Steam Deck)
+
+setting.BLUEWAKE_GYRO_AIM_SPEED.label = Velocidade da mira por movimento
+
+setting.BLUEWAKE_HAPTICS.label = Vibração do controle
+setting.BLUEWAKE_HAPTICS.group = Vibração
+
+setting.BLUEWAKE_HAPTICS_STRENGTH.label = Força da vibração
+
+setting.BLUEWAKE_HAPTICS_TRIGGERS.label = Resposta nos gatilhos (gatilhos com vibração do Xbox, vibração dos gatilhos do DualSense)
+
+setting.BLUEWAKE_LANGUAGE.label = Idioma
+setting.BLUEWAKE_LANGUAGE.note = O idioma do seu sistema, quando houver um catálogo para ele, ou um que você escolher. Um arquivo que você colocar na pasta languages, ao lado do arquivo de configurações, aparece aqui na próxima vez que este menu abrir.
+setting.BLUEWAKE_LANGUAGE.group = Idioma
+
+setting.BLUEWAKE_DSP_MODE.group = Som
+
+setting.DOL_AURORA_EFFICIENT_EFFECTS.label = Efeitos suaves mais leves
+setting.DOL_AURORA_EFFICIENT_EFFECTS.note = Experimental. Desenha os efeitos transparentes suaves, como névoa, fumaça, neblina e nuvens, em resolução menor e mistura tudo de uma vez. Bem mais rápido em resoluções altas, com efeitos um pouco mais suaves. Desligado por padrão; medido num Steam Deck, ainda não no Windows nem no Mac.
+setting.DOL_AURORA_EFFICIENT_EFFECTS.group = Desempenho
+
+setting.BLUEWAKE_GATHER_PIPE_BATCH.label = Agrupar os comandos gráficos do jogo
+setting.BLUEWAKE_GATHER_PIPE_BATCH.note = Entrega os comandos gráficos do jogo ao renderizador em blocos, em vez de um por um. Vale quando o BlueWake abrir de novo.
+
+setting.BLUEWAKE_DIRECT_GATE.label = Chamadas mais rápidas dentro do código do jogo
+setting.BLUEWAKE_DIRECT_GATE.note = Confere, sem fazer uma chamada, se o código do jogo pode chamar a próxima função direto. O jogo funciona igual de qualquer jeito; desligue se desconfiar dela. Vale quando o BlueWake abrir de novo.
+
+setting.BLUEWAKE_MODULE_HUGEPAGES.label = Código do jogo em páginas grandes de memória
+setting.BLUEWAKE_MODULE_HUGEPAGES.note = Experimental. Guarda o código do jogo em páginas de memória de 2 MB para o processador achar mais rápido. Usa uns 370 MB a mais de memória. Só no Linux (nos outros não faz nada). Desligado por padrão; medido num Steam Deck. Vale quando o BlueWake abrir de novo.
+
+setting.DOL_AURORA_CLOUD_NOISE_TEXTURE.label = Sombras das nuvens mais rápidas
+setting.DOL_AURORA_CLOUD_NOISE_TEXTURE.note = Experimental. Calcula as sombras das nuvens do visual HD uma vez e reaproveita, em vez de calcular em cada pixel de cada quadro. As sombras podem mudar menos de um tom. Desligado por padrão; medido num Steam Deck. Vale quando o BlueWake abrir de novo.
+
+setting.DOL_AURORA_AO_PACKED.label = Oclusão de ambiente mais rápida
+setting.DOL_AURORA_AO_PACKED.note = Experimental. Junta os dados do sombreado dos cantos do visual HD para serem lidos uma vez só, em vez de de novo a cada pixel. O sombreado pode mudar muito pouco. Desligado por padrão; medido num Steam Deck. Vale quando o BlueWake abrir de novo.
+
+setting.BLUEWAKE_PRESENT_MAILBOX.label = Mostrar sem esperar a tela
+setting.BLUEWAKE_PRESENT_MAILBOX.note = Experimental. Entrega cada quadro pronto para a tela sem esperar uma vaga livre, então um quadro atrasado não segura o jogo. A tela continua mostrando só quadros inteiros. Desligado por padrão; medido num Steam Deck. Vale quando o BlueWake abrir de novo.
+
+setting.BLUEWAKE_NO_GAMESCOPE_WSI.label = Mostrar sem a camada de quadros do gamescope
+setting.BLUEWAKE_NO_GAMESCOPE_WSI.note = Experimental. No Modo de Jogo do Steam Deck, entrega os quadros para a tela do jeito simples em vez de pela camada do próprio gamescope, que pode segurar o jogo em lugares cheios com o Movimento Suave. Todos os quadros continuam aparecendo na ordem (isto passa por cima de "Mostrar sem esperar a tela"). Não faz nada fora do gamescope. Desligado por padrão; medido num Steam Deck. Vale quando o BlueWake abrir de novo.
+
+setting.DOL_AURORA_GAME_DOF_FAST.label = Desfoque de distância "Light" mais rápido
+setting.DOL_AURORA_GAME_DOF_FAST.note = Experimental. Com o Desfoque de distância em "Light", desfoca uma cópia da imagem com metade do tamanho em vez da imagem inteira. O desfoque pode mudar muito pouco. Não faz nada nas outras opções do Desfoque de distância. Desligado por padrão; medido num Steam Deck. Vale quando o BlueWake abrir de novo.
+
+setting.DOL_AURORA_EFFECT_MASK_FAST.label = Máscara de efeitos mais rápida
+setting.DOL_AURORA_EFFECT_MASK_FAST.note = Experimental. Com as sombras ou o sombreado do visual HD ligados, os respingos, faíscas e fumaça da cena são desenhados de novo com metade do tamanho, em vez do tamanho inteiro, para o sombreado não cair sobre eles. As bordas deles podem mudar muito pouco. Desligado por padrão; medido num Steam Deck. Vale quando o BlueWake abrir de novo.
+
+setting.BLUEWAKE_MENU_PAUSES.label = Pausar o jogo com o menu aberto
+setting.BLUEWAKE_MENU_PAUSES.group = O menu
+
+setting.BLUEWAKE_MENU_TEXT_SIZE.label = Tamanho do texto do menu
+
+setting.BLUEWAKE_MENU_CONTRAST.label = Contraste do menu
+setting.BLUEWAKE_MENU_CONTRAST.note = O quanto os painéis, contornos e textos discretos deste menu se destacam do fundo. Muda enquanto você mexe.

@@ -187,11 +187,21 @@ profile_file=$root/scripts/builder/profiles/$game.sh
 [ "$PROFILE_HAS_MODS" = 1 ] || mods=0
 # Profile-guided optimization profiles that ship with the game profile (they
 # cover only the port's own code; docs/BUILDER.md). Explicit files replace them.
+# They are in LLVM's indexed profile format 12, which an older Xcode can't read
+# (Xcode 16 stops with "unsupported instrumentation profile format version",
+# #682). There the build leaves them out and says so.
+bundled_profile_readable() {
+    xcrun llvm-profdata show "$root/$1" >/dev/null 2>&1 && return 0
+    echo "warning: this Xcode can't read the bundled optimization profile $1, so the build leaves it out (about 5 percent slower on the iPad). A newer Xcode reads it."
+    return 1
+}
 if [ "$use_pgo" -eq 1 ]; then
-    if [ ${#composite_pgo[@]} -eq 0 ] && [ -n "${PROFILE_COMPOSITE_PGO:-}" ]; then
+    if [ ${#composite_pgo[@]} -eq 0 ] && [ -n "${PROFILE_COMPOSITE_PGO:-}" ] &&
+       bundled_profile_readable "$PROFILE_COMPOSITE_PGO"; then
         composite_pgo=("$root/$PROFILE_COMPOSITE_PGO")
     fi
-    if [ -z "$host_pgo" ] && [ -n "${PROFILE_HOST_PGO:-}" ]; then
+    if [ -z "$host_pgo" ] && [ -n "${PROFILE_HOST_PGO:-}" ] &&
+       bundled_profile_readable "$PROFILE_HOST_PGO"; then
         host_pgo=$root/$PROFILE_HOST_PGO
     fi
 fi

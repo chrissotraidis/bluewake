@@ -99,8 +99,22 @@ int bw_native_call(CPUState* cpu, u32 address) {
 extern CPUState bw_guest_cpu;
 extern u8 bw_guest_mem1[];
 void bluewake_composite_set_gather_pipe(BwGatherPipeWrite write);
-int bluewake_composite_direct_calls(bool enabled, const bool* sources_dirty, const bool* decrementer_pending,
-                                    const u32* pi_cause, const u32* pi_mask);
+int bluewake_composite_direct_calls_v2(bool enabled, const bool* sources_dirty, const bool* decrementer_pending,
+                                       const u32* pi_cause, const u32* pi_mask,
+                                       bool (*can_skip)(void*, const CPUState*, u32), void* user);
+
+static bool s_sources_dirty, s_decrementer_pending;
+static u32 s_pi_cause, s_pi_mask;
+
+static bool test_can_skip(void* user, const CPUState* cpu, u32 address) {
+    (void)user;
+    (void)address;
+    if (s_sources_dirty)
+        return false;
+    if ((cpu->msr & PPC_MSR_EE) == 0u)
+        return true;
+    return !s_decrementer_pending && (s_pi_cause & s_pi_mask) == 0u;
+}
 void bluewake_composite_set_gather_pipe_bytes(BwGatherPipeBytes bytes);
 
 #define AREA 0x80100000u
@@ -330,9 +344,9 @@ int main(int argc, char** argv) {
     u8* (*mem1)(u32*) = (u8* (*)(u32*))(void*)GetProcAddress(lib, "bluewake_composite_guest_mem1");
     void (*set_edge)(int (*)(void*, CPUState*, u32), void*) =
         (void (*)(int (*)(void*, CPUState*, u32), void*))(void*)GetProcAddress(lib, "bluewake_set_edge_service");
-    int (*direct)(bool, const bool*, const bool*, const u32*, const u32*) =
-        (int (*)(bool, const bool*, const bool*, const u32*, const u32*))(void*)GetProcAddress(
-            lib, "bluewake_composite_direct_calls");
+    int (*direct)(bool, const bool*, const bool*, const u32*, const u32*, bool (*)(void*, const CPUState*, u32), void*) =
+        (int (*)(bool, const bool*, const bool*, const u32*, const u32*, bool (*)(void*, const CPUState*, u32), void*))(void*)GetProcAddress(
+            lib, "bluewake_composite_direct_calls_v2");
     int (*filter)(bool) = (int (*)(bool))(void*)GetProcAddress(lib, "bluewake_composite_edge_filter");
     void (*module_pipe)(BwGatherPipeWrite) =
         (void (*)(BwGatherPipeWrite))(void*)GetProcAddress(lib, "bluewake_composite_set_gather_pipe");
@@ -343,9 +357,8 @@ int main(int argc, char** argv) {
     const StaticRecompModuleDesc* mod = get();
     if (mod->cpu_state_size != sizeof(CPUState) || strcmp(mod->game_id, "GZLE01") != 0)
         return 1;
-    static const bool clear = false;
-    static const u32 zero = 0u;
-    if (!direct(true, &clear, &clear, &zero, &zero) || !filter(true))
+    if (!direct(true, &s_sources_dirty, &s_decrementer_pending, &s_pi_cause, &s_pi_mask, test_can_skip, NULL) ||
+        !filter(true))
         return 1;
     set_edge(edge_service, NULL);
     module_pipe(module_word);
@@ -360,9 +373,9 @@ int main(int argc, char** argv) {
         s_table[i] = missing_chunk;
     for (unsigned i = 0; i < sizeof CHUNKS / sizeof CHUNKS[0]; ++i)
         s_table[CHUNKS[i].index] = CHUNKS[i].fn;
-    static bool sources_dirty, decrementer_pending;
-    static u32 pi_cause, pi_mask;
-    bluewake_composite_direct_calls(true, &sources_dirty, &decrementer_pending, &pi_cause, &pi_mask);
+    if (!bluewake_composite_direct_calls_v2(true, &s_sources_dirty, &s_decrementer_pending, &s_pi_cause, &s_pi_mask,
+                                            test_can_skip, NULL))
+        return 1;
     bw_edge_watch_ready = true;
     bw_edge_filter_enabled = true;
     bluewake_composite_set_gather_pipe(routed_word);

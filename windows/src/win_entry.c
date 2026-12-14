@@ -172,11 +172,14 @@ static void resolve_dirs(void) {
         snprintf(g_exe_dir, sizeof g_exe_dir, ".\\");
     }
     const char* override = getenv("BLUEWAKE_DATA_DIR");
+    const char* rl_data = getenv("RECOMPLAUNCHER_DATA");
     const char* appdata = getenv("APPDATA");
     char portable[MAX_PATH * 4];
     snprintf(portable, sizeof portable, "%sportable.txt", g_exe_dir);
     if (override != NULL && override[0] != '\0')
         snprintf(g_data_dir, sizeof g_data_dir, "%s\\", override);
+    else if (rl_data != NULL && rl_data[0] != '\0')
+        snprintf(g_data_dir, sizeof g_data_dir, "%s\\", rl_data);
     else if (file_exists(portable)) {
         snprintf(g_data_dir, sizeof g_data_dir, "%suser\\", g_exe_dir);
         g_portable = 1;
@@ -185,6 +188,12 @@ static void resolve_dirs(void) {
     else
         snprintf(g_data_dir, sizeof g_data_dir, "%suser\\", g_exe_dir);
     _mkdir(g_data_dir);
+    if (rl_data != NULL && rl_data[0] != '\0') {
+        char cache[MAX_PATH * 4];
+        snprintf(cache, sizeof cache, "%scache", g_data_dir);
+        _mkdir(cache);
+        bw_default("DOL_AURORA_CACHE_DIR", cache);
+    }
 }
 
 // Session log. Everything the host writes to stdout and stderr goes to

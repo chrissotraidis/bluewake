@@ -170,6 +170,16 @@ static bool areas_equal(const u8* a, const u8* b) {
 static bool s_sources_dirty, s_decrementer_pending;
 static u32 s_pi_cause, s_pi_mask;
 
+static bool test_can_skip(void* user, const CPUState* cpu, u32 address) {
+    (void)user;
+    (void)address;
+    if (s_sources_dirty)
+        return false;
+    if ((cpu->msr & PPC_MSR_EE) == 0u)
+        return true;
+    return !s_decrementer_pending && (s_pi_cause & s_pi_mask) == 0u;
+}
+
 static void watch(u32 address) {
     const u32 canonical = address & ~0x40000000u;
     u32 slot = (canonical * 0x9E3779B1u) >> 20;
@@ -442,9 +452,9 @@ int main(int argc, char** argv) {
     CPUState* (*guest_cpu)(void) = (CPUState * (*)(void))(void*)GetProcAddress(lib, "bluewake_composite_guest_cpu");
     void (*set_edge)(int (*)(void*, CPUState*, u32), void*) =
         (void (*)(int (*)(void*, CPUState*, u32), void*))(void*)GetProcAddress(lib, "bluewake_set_edge_service");
-    int (*direct)(bool, const bool*, const bool*, const u32*, const u32*) =
-        (int (*)(bool, const bool*, const bool*, const u32*, const u32*))(void*)GetProcAddress(
-            lib, "bluewake_composite_direct_calls");
+    int (*direct)(bool, const bool*, const bool*, const u32*, const u32*, bool (*)(void*, const CPUState*, u32), void*) =
+        (int (*)(bool, const bool*, const bool*, const u32*, const u32*, bool (*)(void*, const CPUState*, u32), void*))(void*)GetProcAddress(
+            lib, "bluewake_composite_direct_calls_v2");
     int (*filter)(bool) = (int (*)(bool))(void*)GetProcAddress(lib, "bluewake_composite_edge_filter");
     if (get_module == NULL || guest_cpu == NULL || set_edge == NULL || direct == NULL || filter == NULL) {
         fprintf(stderr, "not a BlueWake Windows module\n");
@@ -455,9 +465,8 @@ int main(int argc, char** argv) {
         fprintf(stderr, "CPU state size %u, expected %u\n", mod->cpu_state_size, (unsigned)sizeof(CPUState));
         return 1;
     }
-    static const bool clear = false;
-    static const u32 zero = 0u;
-    if (!direct(true, &clear, &clear, &zero, &zero) || !filter(true)) {
+    if (!direct(true, &s_sources_dirty, &s_decrementer_pending, &s_pi_cause, &s_pi_mask, test_can_skip, NULL) ||
+        !filter(true)) {
         fprintf(stderr, "the module's direct calls or edge filter are unavailable\n");
         return 1;
     }

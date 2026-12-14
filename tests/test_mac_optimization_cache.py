@@ -79,6 +79,14 @@ class MacPerfOptionsTest(unittest.TestCase):
         self.assertNotIn("scripts/windows/fp_checks.py",
                          [step[0] for step in optimizations.steps(True, True, True, True)])
 
+    def test_return_ranges_follows_the_lean_steps_as_on_windows(self):
+        for args in ((), (True, True, True, True), (True, True, True, True, True)):
+            names = [step[0] for step in optimizations.steps(*args)]
+            at = names.index("scripts/windows/return_ranges.py")
+            self.assertEqual(names[at - 1], "scripts/windows/lean_deadlines.py" if args
+                             else "scripts/windows/direct_calls.py")
+            self.assertEqual(names[at + 1:], ["scripts/windows/behaviour_timing.py"] if args else [])
+
     def test_fp_checks_changes_the_recipe(self):
         self.assertNotEqual(optimizations.fingerprint("combined-v1", True),
                             optimizations.fingerprint("combined-v1", True, fp_checks=True))

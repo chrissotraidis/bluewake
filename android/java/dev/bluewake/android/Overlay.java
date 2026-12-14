@@ -59,13 +59,23 @@ final class Overlay extends FrameLayout implements TouchControlsView.Listener, M
     final class Wait {
         private final AlertDialog dialog;
         Wait(AlertDialog dialog) { this.dialog = dialog; }
-        void setMessage(String message) { post(() -> dialog.setMessage(message)); }
-        void dismiss() { post(dialog::dismiss); }
+        private void onMain(Runnable update) {
+            if (Looper.myLooper() == Looper.getMainLooper()) update.run();
+            else handler.post(update);
+        }
+        void setMessage(String message) { onMain(() -> dialog.setMessage(message)); }
+        void dismiss() { onMain(dialog::dismiss); }
+        void cancelling() {
+            dialog.setMessage("Cancelling… Waiting for the current read and cleanup to finish.");
+            if (dialog.getButton(AlertDialog.BUTTON_NEGATIVE) != null)
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+        }
     }
 
     private final BlueWakeActivity activity;
     private final Settings settings;
     private final GameData data;
+    private final HDImport hdImport;
     private final Context themed;
     private final float dp;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -84,11 +94,13 @@ final class Overlay extends FrameLayout implements TouchControlsView.Listener, M
     private final int launchAspectMode;      // the aspect the renderer started with
     private final float launchRatio;         // the picture's shape this launch (4:3, or a widescreen mod's)
     private final Map<String, Boolean> launchMods = new HashMap<>();  // mod switches as this launch read them
+    private final String launchPackFolder;
     private final RectF safe = new RectF(), picture = new RectF();
     private boolean phone = true, controllerConnected, controllerHidden, touchRevealed, settingsOpen, menuDumped,
             updatingSliders;
     private int alertDepth;
     private int packFiles = -1;
+    private String countedPackFolder;
     private int panelMaxHeight;
     private boolean fpsWasPaused;
     private long fpsPauseEnded;
@@ -110,6 +122,8 @@ final class Overlay extends FrameLayout implements TouchControlsView.Listener, M
         themed = new ContextThemeWrapper(activity, android.R.style.Theme_DeviceDefault_NoActionBar);
         dp = getResources().getDisplayMetrics().density;
         data = new GameData(activity, this, settings);
+        hdImport = new HDImport(activity, this, settings);
+        launchPackFolder = settings.texturePackDirectory().getAbsolutePath();
         launchAspectMode = settings.integer(Settings.ASPECT_MODE, 0);
         launchRatio = settings.bool(Settings.MOD_WIDESCREEN_1610, false) ? 1.6f
                 : settings.bool(Settings.MOD_WIDESCREEN, false) ? 16f / 9f : 4f / 3f;
@@ -436,13 +450,14 @@ final class Overlay extends FrameLayout implements TouchControlsView.Listener, M
             fpsLabel.setLayoutParams(fpsParams);
         }
         fpsLabel.setMaxWidth(Math.max(px(120), Math.round(safe.width() - 140f * dp)));
-        // The performance panel takes the top right corner of the picture, as the desktop's does: over the game,
-        // clear of the ⋯ button and of both columns of touch controls. Under the frame rate when that label is at
-        // the picture's left edge; the label is centered beside the columns, so there it needs no room.
-        final float perfX = Math.max(picture.left + 8f * dp,
-                                     picture.right - perfPanel.panelWidthPx() - 8f * dp);
-        final float perfY = picture.top + (settings.bool(Settings.SHOW_FPS, false) && !centered ? 46f : 12f) * dp;
-        place(perfPanel, perfX, perfY, perfPanel.panelWidthPx(), perfPanel.panelHeightPx());
+        // The performance bar lies across the picture's top edge, as the Steam Deck's overlay does: one row, the
+        // width of the picture, and clear of the ⋯ button where the picture reaches it. Over the game, under the
+        // menu. The bar carries the frame rate, so the label at the left edge gives it the row (#559).
+        final float perfInset = 8f * dp;
+        final float perfLeft = picture.left + perfInset;
+        final float perfRight = Math.min(picture.right, safe.right - 60f * dp) - perfInset;
+        place(perfPanel, perfLeft, Math.max(picture.top, safe.top) + perfInset,
+                Math.max(0f, perfRight - perfLeft), perfPanel.panelHeightPx());
         float panelWidth = Math.min(360f * dp, safe.width() - 32f * dp);
         panelMaxHeight = Math.round(Math.min(330f * dp, safe.height() - 72f * dp));
         place(settingsPanel, safe.right - panelWidth - 12f * dp, safe.top + 60f * dp, panelWidth,
@@ -456,7 +471,8 @@ final class Overlay extends FrameLayout implements TouchControlsView.Listener, M
     private void applyFPSVisibility() {
         boolean on = settings.bool(Settings.SHOW_FPS, false);
         final boolean panel = perfMode() == 2;
-        fpsLabel.setVisibility(on ? VISIBLE : GONE);
+        // The bar carries the rate, and would sit on the label's own row: with the panel on, the label goes.
+        fpsLabel.setVisibility(on && !panel ? VISIBLE : GONE);
         perfPanel.setVisibility(panel ? VISIBLE : GONE);
         try {
             Shell.nativePerfMode(panel ? 2 : 0);
@@ -599,6 +615,15 @@ final class Overlay extends FrameLayout implements TouchControlsView.Listener, M
         return new Wait(dialog);
     }
 
+    Wait wait(String title, String message, Runnable cancel) {
+        AlertDialog dialog = builder().setTitle(title).setMessage(message).setCancelable(false)
+                .setNegativeButton("Cancel", null).create();
+        present(dialog);
+        // Cancellation does not dismiss the progress screen or release the pause.
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> cancel.run());
+        return new Wait(dialog);
+    }
+
     /** Offers to switch a mod on after its files were installed (offerToTurnOn). */
     void offerToTurnOn(String key, String title, String message) {
         if (settings.bool(key, false)) {
@@ -628,7 +653,7 @@ final class Overlay extends FrameLayout implements TouchControlsView.Listener, M
         if (request != pickerRequest) return false;
         pickerRequest = -1;
         alertEnd();
-        return data.onActivityResult(request, result, intent);
+        return hdImport.onActivityResult(request, result, intent) || data.onActivityResult(request, result, intent);
     }
 
     /**
@@ -831,7 +856,11 @@ final class Overlay extends FrameLayout implements TouchControlsView.Listener, M
 
     /** Texture count for the menu, counted once per launch (a pack holds thousands of files) and after an install. */
     private int countPackFiles() {
-        if (packFiles < 0) packFiles = countTextures(settings.texturePackDirectory());
+        File folder = settings.texturePackDirectory();
+        if (packFiles < 0 || !folder.getAbsolutePath().equals(countedPackFolder)) {
+            packFiles = countTextures(folder);
+            countedPackFolder = folder.getAbsolutePath();
+        }
         return packFiles;
     }
 
@@ -857,11 +886,45 @@ final class Overlay extends FrameLayout implements TouchControlsView.Listener, M
 
     private MenuView.Item modsMenu() {
         int pack = countPackFiles();
-        String packDetail = pack > 0 ? pack + " textures installed" : "No pack installed yet";
+        long loaded = -1;
+        try {
+            loaded = Shell.nativeTexturePackReplacements();
+        } catch (UnsatisfiedLinkError ignored) {
+            // Before libmain.so is loaded.
+        }
+        String folder = settings.texturePackDirectory().getName();
+        boolean changed = !launchPackFolder.equals(settings.texturePackDirectory().getAbsolutePath());
+        boolean launchedPack = Boolean.TRUE.equals(launchMods.get(Settings.MOD_HD_TEXTURES));
+        String packDetail;
+        if (changed) {
+            if (launchedPack && loaded > 0) {
+                packDetail = loaded + " loaded (" + pack + (pack == 1 ? " texture" : " textures") + " in selected folder)";
+            } else {
+                packDetail = pack > 0
+                        ? pack + (pack == 1 ? " texture in folder" : " textures in folder")
+                        : "No textures in folder";
+            }
+        } else if (launchedPack && loaded > 0) {
+            packDetail = pack > 0 ? loaded + " loaded (" + pack + " in folder)" : loaded + " loaded";
+        } else if (launchedPack && loaded == 0) {
+            packDetail = pack > 0
+                    ? "None loaded (" + pack + (pack == 1 ? " file" : " files") + ", none matching)"
+                    : "None loaded (no textures in folder)";
+        } else {
+            packDetail = pack > 0
+                    ? pack + (pack == 1 ? " texture in folder" : " textures in folder")
+                    : "No textures in folder";
+        }
+        MenuView.Item selected = MenuView.Item.action("Selected folder: " + folder, null)
+                .subtitle(changed ? "Applies after restart" : "Texture files on this device");
+        selected.enabled = false;
         List<MenuView.Item> children = new ArrayList<>();
         // Wind Waker HD textures first, as in the iPhone app and the desktop menus (#314).
         children.add(MenuView.Item.inline("Wind Waker HD Textures", new ArrayList<>(Arrays.asList(
                 modToggle("HD Textures", packDetail, Settings.MOD_HD_TEXTURES),
+                selected,
+                action("Import from Wind Waker HD…", hdImport::choose)
+                        .subtitle("Make a pack from your own HD dump"),
                 action("Install Texture Pack…", data::chooseTexturePack)
                         .subtitle("Pick a folder of PNG or DDS textures")))));
         children.add(MenuView.Item.inline(new ArrayList<>(Arrays.asList(
@@ -1169,5 +1232,8 @@ final class Overlay extends FrameLayout implements TouchControlsView.Listener, M
     /** Every held touch lets go when the app stops being active. */
     void clearTouchInput() { touch.clearTouchInput(); }
 
-    void onDestroy() { handler.removeCallbacks(fpsTick); }
+    void onResume() { hdImport.onResume(); }
+    void onPause() { hdImport.onPause(); }
+    void onStop() { hdImport.onStop(); }
+    void onDestroy() { hdImport.onDestroy(); handler.removeCallbacks(fpsTick); }
 }

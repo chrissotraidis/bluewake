@@ -238,6 +238,66 @@ class ModuleTest(unittest.TestCase):
                     if not source_only and not no_mods:
                         self.assertLess(calls.index("build_mods"), calls.index("prepare_blocks"))
 
+    def test_linux_module_sources_allows_x86_64_and_arm64_without_desktop_tools(self):
+        linux_builder = load("linux_tools_test", "scripts/linux/build.py")
+        for machine in ("x86_64", "aarch64"):
+            for flag in ("module_sources", "source_only"):
+                with self.subTest(machine=machine, flag=flag):
+                    folder = self.work / f"linux-tools-{machine}-{flag}"
+                    folder.mkdir()
+                    args = SimpleNamespace(out=folder, disc=folder / "owned.iso", jobs=4, no_mods=False,
+                                           check_only=False, source_only=(flag == "source_only"),
+                                           module_sources=(flag == "module_sources"), appimage=False,
+                                           march="x86-64-v3")
+                    b = linux_builder.Builder(args)
+                    available = {"git": "/usr/bin/git", "cmake": "/usr/bin/cmake",
+                                 "ninja": "/usr/bin/ninja", "cc": "/usr/bin/cc", "c++": "/usr/bin/c++"}
+
+                    def fake_output(argv, **kwargs):
+                        if argv == ["cmake", "--version"]:
+                            return "cmake version 3.28.3\n"
+                        if argv == ["ninja", "--version"]:
+                            return "1.11.1\n"
+                        raise AssertionError(f"unexpected subprocess call: {argv}")
+
+                    with patch.object(linux_builder.platform, "system", return_value="Linux"), \
+                            patch.object(linux_builder.platform, "machine", return_value=machine), \
+                            patch.object(linux_builder.shutil, "which", side_effect=available.get), \
+                            patch.object(linux_builder.subprocess, "check_output", side_effect=fake_output), \
+                            patch.object(b, "check_march", side_effect=AssertionError("check_march should not run")):
+                        b.check_tools()
+
+    def test_linux_desktop_build_still_requires_x86_64(self):
+        linux_builder = load("linux_desktop_arch_test", "scripts/linux/build.py")
+        folder = self.work / "linux-desktop-arm64"
+        folder.mkdir()
+        args = SimpleNamespace(out=folder, disc=folder / "owned.iso", jobs=4, no_mods=False,
+                               check_only=False, source_only=False, module_sources=False,
+                               appimage=False, march="x86-64-v3")
+        b = linux_builder.Builder(args)
+        with patch.object(linux_builder.platform, "system", return_value="Linux"), \
+                patch.object(linux_builder.platform, "machine", return_value="aarch64"):
+            with self.assertRaisesRegex(linux_builder.BuildError, "x86-64 Linux PC is required"):
+                b.check_tools()
+
+    def test_linux_extractor_only_configure_skips_desktop_renderer_and_march(self):
+        linux_builder = load("linux_extractor_cfg_test", "scripts/linux/build.py")
+        folder = self.work / "linux-extractor"
+        folder.mkdir()
+        args = SimpleNamespace(out=folder, disc=folder / "owned.iso", jobs=4, no_mods=False,
+                               check_only=False, source_only=False, module_sources=True,
+                               appimage=False, march="x86-64-v3")
+        b = linux_builder.Builder(args)
+        recorded = []
+        b.run = lambda name, command, **kwargs: recorded.append((name, [str(part) for part in command]))
+        b.configure_app(extractor_only=True)
+        self.assertEqual(len(recorded), 1)
+        name, argv = recorded[0]
+        self.assertEqual(name, "app-configure")
+        self.assertEqual(b.app_build, folder / "extractor")
+        self.assertIn("-DBLUEWAKE_LINUX_EXTRACTOR_ONLY=ON", argv)
+        self.assertFalse(any("march=" in arg or "DAWN" in arg or "SDL3" in arg for arg in argv))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -32,6 +32,7 @@ extern "C" {
 
 #include "controller_settings.h"
 #include "dolphin_save_import.h"
+#include "texture_pack_status.h"
 #include "touch_controls.h"
 
 #define BW_GITHUB_URL "https://github.com/chrissotraidis/bluewake"
@@ -899,9 +900,10 @@ static NSUInteger g_packFiles = NSNotFound;
                 g_packFiles++;
         }
     }
-    NSString* packDetail = g_packFiles > 0
-        ? [NSString stringWithFormat:@"%lu textures installed", (unsigned long)g_packFiles]
-        : @"No pack installed yet";
+    const std::string packDetailUtf8 = bw_texture_pack::describe_mobile_detail(
+        static_cast<size_t>(g_packFiles), [_launchMods[@BW_MOD_HD_TEXTURES_KEY] boolValue],
+        dol_aurora_texture_pack_replacements());
+    NSString* packDetail = [NSString stringWithUTF8String:packDetailUtf8.c_str()];
     NSString* bwwDetail = @"Swift Sail, instant text and more";
     UIMenu* toggles = [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline
                                    children:@[

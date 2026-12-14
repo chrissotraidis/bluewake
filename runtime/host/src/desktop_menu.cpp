@@ -9,6 +9,7 @@
 // ImGui first: button_remap.h and input_remap.h draw their rows only with it.
 #include <imgui.h>
 #include <imgui_internal.h> // FindWindowByName: the menu's position before Begin draws it
+#include <iterator>
 #include "button_remap.h"
 #include "controller_face_swap.h"
 #include "desktop_theme.h"
@@ -41,6 +42,7 @@ extern "C" {
 #include "save_state.h"
 #include "sprint.h"
 #include "turbo.h"
+void bluewake_hud_reload(void);  // game_options.c
 }
 
 #include "gxruntime/aurora_backend.h"
@@ -119,8 +121,8 @@ bool g_test_done = false;
 // for is its own (a GameCube mode is not always 480 lines), and the width
 // comes from the widescreen mod when there is one and from the window when
 // there is not, so any width by height here would be a guess.
-const char* const kScaleShown[] = {"Window", "1x", "2x", "3x", "4x"};
-const char* const kScaleStored[] = {"0", "1", "2", "3", "4"};
+const char* const kScaleShown[] = {"Window", "1x", "2x", "3x", "4x", "5x", "6x", "8x"};
+const char* const kScaleStored[] = {"0", "1", "2", "3", "4", "5", "6", "8"};
 const char* const kAnisoShown[] = {"Off (the game's)", "2x", "4x", "8x", "16x"};
 const char* const kAnisoStored[] = {"1", "2", "4", "8", "16"};
 // Edge smoothing (aurora_set_edge_smoothing's modes): FXAA in one pass over the
@@ -138,6 +140,11 @@ const char* const kShadowShown[] = {"As in HD", "Lighter", "Much lighter"};
 const char* const kShadowStored[] = {"1", "0.8", "0.6"};
 const char* const kTextSizeShown[] = {"Smaller", "Normal", "Large", "Larger", "Largest"};
 const char* const kTextSizeStored[] = {"0.85", "1", "1.15", "1.3", "1.5"};
+// The HUD's corners (BLUEWAKE_HUD_*); the lower left can keep the minimap alone.
+const char* const kHudCornerShown[] = {"Shown", "Hidden"};
+const char* const kHudCornerStored[] = {"0", "1"};
+const char* const kHudMapShown[] = {"Shown", "Map only", "Hidden"};
+const char* const kHudMapStored[] = {"0", "1", "2"};
 // The frame rate's three modes, and the panel's numbers (perf_monitor.h).
 const char* const kPerfShown[] = {"Off", "Frame rate", "Full panel"};
 const char* const kPerfStored[] = {"off", "fps", "full"};
@@ -304,8 +311,8 @@ void apply_controller() {
     applied = true;
 }
 
-// The keyboard's keys for the GameCube buttons (input_remap.h), applied once
-// the pad's keyboard bindings exist and again whenever they change.
+// The keyboard's keys for every remappable control (input_remap.h), applied
+// once the pad's keyboard bindings exist and again whenever they change.
 void apply_key_map() {
     static bool applied = false;
     static std::string last;
@@ -313,10 +320,19 @@ void apply_key_map() {
     if (applied && text == last)
         return;
     BwKeyMap map;
-    bw_key_map_parse(text, &map);
+    BwKeyClearReason reasons[BW_KEY_COUNT];
+    bw_key_map_parse(text, &map, reasons);
+    bluewake_jump_button_set_key(map.scancode[BW_KEY_JUMP]);
+    bluewake_sprint_set_keys(map.scancode[BW_KEY_SPRINT], bw_key_map_sprint_alt(map));
     if (bw_apply_key_map(0, map)) {
         applied = true;
         last = text;
+        for (int i = 0; i < BW_KEY_COUNT; i++)
+            if (reasons[i] == BW_KEY_BAD_RESERVED || reasons[i] == BW_KEY_BAD_DUPLICATE)
+                std::fprintf(stderr, "[settings] BLUEWAKE_KEY_MAP: %s has no key, because its saved key "
+                                     "%s; choose one in Controls > Keyboard mapping\n",
+                             kBwKeyLabels[i],
+                             reasons[i] == BW_KEY_BAD_RESERVED ? "is reserved" : "is already used by another control");
     }
 }
 
@@ -349,6 +365,7 @@ void apply_live() {
     bluewake_forest_water_reload();
     bluewake_hd_look_reload();
     bluewake_dpad_menus_reload();
+    bluewake_hud_reload();
 }
 
 // Applied the moment a setting changes, from its variable. A setting this
@@ -403,6 +420,8 @@ void apply_now(const bw_settings::Setting& s) {
     }
     else if (std::strcmp(key, "BLUEWAKE_DPAD_MENUS") == 0)
         bluewake_dpad_menus_reload();
+    else if (std::strncmp(key, "BLUEWAKE_HUD_", 13) == 0)
+        bluewake_hud_reload();
     // Everything the mouse, the sticks and gyro aiming do is read back together.
     else if (std::strncmp(key, "BLUEWAKE_MOUSE_", 15) == 0 || std::strncmp(key, "BLUEWAKE_STICK_", 15) == 0 ||
              std::strncmp(key, "BLUEWAKE_GYRO_", 14) == 0 || std::strcmp(key, "BLUEWAKE_AIM_INVERT_Y") == 0 ||
@@ -445,29 +464,16 @@ void hd_textures_section() {
     on = !launch_choices().texture_pack.empty();
     const size_t textures = g_pack_count.get(launch_choices().texture_pack);
     {
-        const bw_texture_pack::PackState state = bw_texture_pack::state_of(textures, on);
-        std::string line;
-        if (!on)
-            line = "Off. A Dolphin-format pack for GZLE01 (a folder of .png or .dds files) replaces the game's textures.";
-        else if (textures == 0)
-            line = "No .png or .dds textures found in the chosen folder.";
-        else
-            line = std::to_string(textures) + " textures in " + launch_choices().texture_pack;
-        ImGui::TextColored(bw_texture_pack::state_color(state), "%s", line.c_str());
-        // What the renderer registered when BlueWake started (#336): the files
-        // above are only what is on disk. The menu never changes the variable,
-        // so it still names the folder this session loaded.
+        // Load status and renderer-registered count (#336): green only when
+        // Aurora registered replacements from the active folder, red when
+        // empty or 0 loaded, amber while waiting for the next launch, grey off.
         const char* started = std::getenv("DOL_AURORA_TEXTURE_PACK");
-        const long loaded = dol_aurora_texture_pack_replacements();
-        if (on && started != nullptr && launch_choices().texture_pack == started) {
-            if (loaded > 0)
-                ImGui::TextDisabled("%ld loaded when BlueWake started.", loaded);
-            else
-                ImGui::TextColored(bw_texture_pack::state_color(bw_texture_pack::PackState::Empty),
-                                   "None loaded when BlueWake started: no file is named like a GZLE01 texture (tex1_...).");
-        } else if (on) {
-            ImGui::TextDisabled("Loaded when BlueWake starts again.");
-        }
+        const bw_texture_pack::PackStatus status = bw_texture_pack::describe_status(
+            launch_choices().texture_pack, textures, started != nullptr ? started : "",
+            dol_aurora_texture_pack_replacements());
+        ImGui::TextColored(bw_texture_pack::state_color(status.state), "%s", status.summary.c_str());
+        if (!status.detail.empty())
+            ImGui::TextDisabled("%s", status.detail.c_str());
     }
     const std::string default_folder = bw_platform::default_pack_folder();
     if (ImGui::SmallButton("Choose texture pack folder..."))
@@ -644,7 +650,8 @@ bool draw_custom(const bw_settings::Setting& s) {
     if (std::strcmp(s.key, "BLUEWAKE_KEY_MAP") == 0) {
         if (!bw_menu_pane(bw_lang::label(s)))
             return true;
-        ImGui::TextWrapped("Choose the key for each GameCube button. Picking one that is already used swaps the two.");
+        ImGui::TextWrapped("Choose the key for any control. Esc, F1-F12, Alt and Cmd/Win stay reserved. Picking a "
+                           "key that is already used lets you swap or clear the other control.");
         BwKeyMap keys;
         bw_key_map_parse(env(s.key), &keys);
         if (bw_key_map_ui(&keys))
@@ -883,7 +890,7 @@ bool choices(const char* key, const char* const** shown, const char* const** sto
     if (std::strcmp(key, "DOL_AURORA_RENDER_SCALE") == 0) {
         *shown = bw_desktop::kScaleShown;
         *stored = bw_desktop::kScaleStored;
-        *count = 5;
+        *count = static_cast<int>(std::size(bw_desktop::kScaleStored));
         return true;
     }
     if (std::strcmp(key, "BLUEWAKE_PERF_OVERLAY") == 0) {
@@ -932,6 +939,18 @@ bool choices(const char* key, const char* const** shown, const char* const** sto
         *shown = bw_desktop::kTextSizeShown;
         *stored = bw_desktop::kTextSizeStored;
         *count = 5;
+        return true;
+    }
+    if (std::strcmp(key, "BLUEWAKE_HUD_LOWER_LEFT") == 0) {
+        *shown = bw_desktop::kHudMapShown;
+        *stored = bw_desktop::kHudMapStored;
+        *count = 3;
+        return true;
+    }
+    if (std::strncmp(key, "BLUEWAKE_HUD_", 13) == 0) {
+        *shown = bw_desktop::kHudCornerShown;
+        *stored = bw_desktop::kHudCornerStored;
+        *count = 2;
         return true;
     }
     return false;
@@ -1349,7 +1368,7 @@ void draw_menu(const bw_platform::Look& look) {
         // flattened for navigation, so the D-pad moves from the tabs through the
         // options to the buttons below without A to enter it and B to leave it.
         struct Tab {
-            bw_settings::Tab which;  // the table's tab, so the name can be translated
+            bw_settings::Tab rows;  // the table's tab, so the plaque's name can be translated
             void (*draw)();
         };
         static const Tab kTabs[] = {{bw_settings::Tab::Display, display_tab},
@@ -1359,26 +1378,37 @@ void draw_menu(const bw_platform::Look& look) {
                                     {bw_settings::Tab::Config, config_tab}};
         constexpr int kTabCount = static_cast<int>(sizeof kTabs / sizeof kTabs[0]);
         static int shown = 0;
-        int request = -1;
-        if (pad.tab_step != 0)
-            request = (shown + kTabCount + pad.tab_step) % kTabCount;
-        // The tab a bumper asked for, until its body is drawn: ImGui shows a
-        // newly selected tab from the next frame, not this one.
+        // The tab a bumper asked for: the cursor goes to its first setting
+        // that can be changed, every time. Left to itself it landed on the
+        // header or the footer, differently each time. The same when the menu
+        // opens, so the light is on a row from the start, as in the game's
+        // own menus.
         static int focus_tab = -1;
-        if (request >= 0)
-            focus_tab = request;
+        static int last_frame = -10;
+        if (ImGui::GetFrameCount() != last_frame + 1)
+            focus_tab = shown;
+        last_frame = ImGui::GetFrameCount();
+        if (pad.tab_step != 0) {
+            shown = (shown + kTabCount + pad.tab_step) % kTabCount;
+            focus_tab = shown;
+        }
         // The body takes what the footer leaves: the hint, the next-launch note
         // when there is one, and the buttons on one row or, if narrow, two.
         const bool restart = needs_restart();
         const float footer = bw_menu_footer_height(restart);
+        using namespace bluewake_ui::palette;
+        ImDrawList* paint = ImGui::GetWindowDrawList();
+        bw_menu_panel_edge(scale);
         // The window has no title bar, so closing with the mouse is a round
-        // button in its corner, above the tabs: a tab that is not a tab reads
-        // as a sixth page you cannot open.
+        // button in its corner, beside the plaque.
+        const float plaque_h = ImGui::GetFrameHeight() * 1.45f;
+        float plaque_w = ImGui::GetContentRegionAvail().x;
         {
             const ImVec2 corner = ImGui::GetCursorScreenPos();
             const float size = ImGui::GetFrameHeight() * 0.9f;
             const float right = corner.x + ImGui::GetContentRegionAvail().x - size;
-            ImGui::SetCursorScreenPos(ImVec2(right, corner.y));
+            plaque_w -= size + ImGui::GetStyle().ItemSpacing.x;
+            ImGui::SetCursorScreenPos(ImVec2(right, corner.y + (plaque_h - size) * 0.5f));
             ImGui::InvisibleButton("##close", ImVec2(size, size), ImGuiButtonFlags_EnableNav);
             // Shown for the pointer and for a pad or the keyboard landing on it.
             const bool over = ImGui::IsItemHovered() || ImGui::IsItemFocused();
@@ -1386,47 +1416,50 @@ void draw_menu(const bw_platform::Look& look) {
                 open = false;
             const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
             const ImVec2 mid((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f);
-            ImDrawList* paint = ImGui::GetWindowDrawList();
-            if (over) {  // the whole button lights up, not an outline of it
-                paint->AddCircleFilled(mid, size * 0.5f, ImGui::GetColorU32(ImGuiCol_HeaderHovered));
-                paint->AddCircle(mid, size * 0.5f, ImGui::GetColorU32(ImGuiCol_SliderGrab, 0.85f), 0, 1.f);
-            }
-            const float arm = size * 0.22f;
-            const ImU32 ink = ImGui::GetColorU32(over ? ImGuiCol_Text : ImGuiCol_TextDisabled);
-            paint->AddLine(ImVec2(mid.x - arm, mid.y - arm), ImVec2(mid.x + arm, mid.y + arm), ink, 1.6f);
-            paint->AddLine(ImVec2(mid.x - arm, mid.y + arm), ImVec2(mid.x + arm, mid.y - arm), ink, 1.6f);
+            paint->AddCircleFilled(mid, size * 0.5f, bluewake_ui::u32(over ? kButtonB : kWood));
+            const float arm = size * 0.2f;
+            const ImU32 ink = bluewake_ui::u32(kCream);
+            paint->AddLine(ImVec2(mid.x - arm, mid.y - arm), ImVec2(mid.x + arm, mid.y + arm), ink, 2.f * scale);
+            paint->AddLine(ImVec2(mid.x - arm, mid.y + arm), ImVec2(mid.x + arm, mid.y - arm), ink, 2.f * scale);
             ImGui::SetCursorScreenPos(corner);
         }
-        if (ImGui::BeginTabBar("##tabs")) {
-            for (int i = 0; i < kTabCount; ++i) {
-                if (!ImGui::BeginTabItem(bw_lang::tab(kTabs[i].which), nullptr,
-                                         i == request ? ImGuiTabItemFlags_SetSelected : 0))
-                    continue;
-                shown = i;
-                ImGui::PushID(i);
-                ImGui::BeginChild("##body", ImVec2(0, -footer), ImGuiChildFlags_NavFlattened);
-                ImGui::PushTextWrapPos(0.f); // text wraps at the menu's edge
-                // A shoulder button changed the tab: the cursor goes to this
-                // tab's first setting that can be changed, every time. Left to
-                // itself it landed on the header or the footer, differently
-                // each time.
-                if (i == focus_tab) {
-                    ImGui::SetKeyboardFocusHere();
-                    focus_tab = -1;
-                }
-                kTabs[i].draw();
-                // Room after the last setting, so scrolled to the end it stands
-                // clear of the footer rather than half under it.
-                ImGui::Dummy(ImVec2(1.f, ImGui::GetStyle().ItemSpacing.y * 2.f));
-                ImGui::PopTextWrapPos();
-                bw_menu_stick_scroll(pad.scroll);
-                bw_menu_scroll_past_ends();
-                ImGui::EndChild();
-                ImGui::PopID();
-                ImGui::EndTabItem();
-            }
-            ImGui::EndTabBar();
+        // The tabs on a wooden plaque, as the game titles its pages.
+        {
+            const char* names[kTabCount];
+            for (int i = 0; i < kTabCount; ++i)
+                names[i] = bw_lang::tab(kTabs[i].rows);
+            bw_menu_tab_plaque(names, kTabCount, &shown, plaque_w, plaque_h, scale);
         }
+        // The slip under the list: what the lit row is for, as the game's own
+        // options explain the chosen one underneath.
+        const float slip_pad = ImGui::GetFontSize() * 0.7f;
+        const float slip_text_w = std::max(1.f, ImGui::GetContentRegionAvail().x - slip_pad * 2.f);
+        const float slip_h = std::min(bw_menu::slip_height(kTabs[shown].rows, slip_text_w) + slip_pad * 2.f,
+                                      std::max(ImGui::GetTextLineHeight() * 3.f, ImGui::GetContentRegionAvail().y * 0.25f));
+        {
+            ImGui::PushID(shown);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.f * scale, 6.f * scale));
+            ImGui::BeginChild("##body", ImVec2(0, -(footer + slip_h + ImGui::GetStyle().ItemSpacing.y)),
+                              ImGuiChildFlags_NavFlattened | ImGuiChildFlags_AlwaysUseWindowPadding);
+            ImGui::PopStyleVar();
+            ImGui::PushTextWrapPos(0.f); // text wraps at the menu's edge
+            if (shown == focus_tab) {
+                ImGui::SetKeyboardFocusHere();
+                focus_tab = -1;
+            }
+            bw_menu_rows_begin();
+            kTabs[shown].draw();
+            bw_menu_rows_end();
+            // Room after the last setting, so scrolled to the end it stands
+            // clear of the footer rather than half under it.
+            ImGui::Dummy(ImVec2(1.f, ImGui::GetStyle().ItemSpacing.y * 2.f));
+            ImGui::PopTextWrapPos();
+            bw_menu_stick_scroll(pad.scroll);
+            bw_menu_scroll_past_ends();
+            ImGui::EndChild();
+            ImGui::PopID();
+        }
+        bw_menu_slip(slip_h, slip_pad, scale);
         bw_menu_footer_note(restart);
         if (restart && bw_platform::can_restart()) {
             ImGui::SameLine();
@@ -1661,6 +1694,49 @@ void toggle_fullscreen() {
     const bool on = !is_fullscreen();
     set_fullscreen(on);
     bluewake_status_post(on ? "Fullscreen on" : "Fullscreen off");
+}
+
+// Back opens the menu when it is let go by itself, and closes it when pressed
+// with the menu open. Held, with X it saves a state and with Y it loads the
+// latest, as F5 and F8 (#357). The X or Y is held from the game until it has
+// been let go, as the press that closes the menu is.
+bool back_button_event(const SDL_Event* event) {
+    static bool held = false, used = false;
+    const bool down = event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+    if (!down && event->type != SDL_EVENT_GAMEPAD_BUTTON_UP)
+        return false;
+    const auto button = static_cast<SDL_GamepadButton>(event->gbutton.button);
+    if (button == SDL_GAMEPAD_BUTTON_BACK) {
+        if (down && menu_open()) {
+            close_menu();
+        } else if (down) {
+            held = true;
+            used = false;
+        } else if (held) {
+            held = false;
+            if (!used)
+                open_menu();
+        }
+        return true;
+    }
+    if (!down || !held || menu_open())
+        return false;
+    // X and Y as printed on the controller (Square and Triangle on PlayStation),
+    // or the west and north buttons where SDL doesn't know the labels.
+    SDL_Gamepad* pad = SDL_GetGamepadFromID(event->gbutton.which);
+    const SDL_GamepadButtonLabel label =
+        pad != nullptr ? SDL_GetGamepadButtonLabel(pad, button) : SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN;
+    const bool unknown = label == SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN;
+    const bool x = label == SDL_GAMEPAD_BUTTON_LABEL_X || label == SDL_GAMEPAD_BUTTON_LABEL_SQUARE ||
+                   (unknown && button == SDL_GAMEPAD_BUTTON_WEST);
+    const bool y = label == SDL_GAMEPAD_BUTTON_LABEL_Y || label == SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE ||
+                   (unknown && button == SDL_GAMEPAD_BUTTON_NORTH);
+    if (!x && !y)
+        return false;
+    used = true;
+    bluewake_pad_hold_until_released();
+    bluewake_save_state_hotkey(y);
+    return true;
 }
 
 SDL_Window* game_window() {

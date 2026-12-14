@@ -158,6 +158,13 @@ Exec=bluewake --setup
 EOF
 cp "$appdir/BlueWake.desktop" "$appdir/usr/share/applications/BlueWake.desktop"
 
+# RecompLauncher manifest at the AppDir root, read directly from the SquashFS payload (#671).
+if [ ! -f "$root/recomplauncher.json" ]; then
+    echo "make_appimage: $root/recomplauncher.json not found" >&2
+    exit 1
+fi
+cp "$root/recomplauncher.json" "$appdir/recomplauncher.json"
+
 # The icon, from the Windows resource (ImageMagick converts the .ico).
 icon="$appdir/usr/share/icons/hicolor/256x256/apps/BlueWake.png"
 if [ ! -f "$root/windows/resources/BlueWake.ico" ]; then

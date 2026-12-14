@@ -5,6 +5,8 @@ from your own disc and play it on Linux. This is the same game as the Windows
 build: a native host, the translated game module, and the DSP, packaged as a
 folder you run with `./bluewake`.
 
+For the ready-made download, skip to [Run the AppImage](#run-the-appimage) or [Steam Deck](#steam-deck).
+
 ## Choose a build method
 
 BlueWake offers two ways to produce the same Linux app. Use the **container
@@ -201,7 +203,7 @@ game and move to turn the camera, Esc releases it.
 | --- | --- |
 | Settings | F1 or Esc after releasing the mouse |
 | HD look | F2 |
-| Save state / load the latest | F5 / F8 |
+| Save state / load the latest | F5 / F8, or hold Back on a controller and press X / Y |
 | Stage select | F7, once it's on in settings |
 | Frame rate | F9 |
 | Smooth Motion | F10 |
@@ -329,17 +331,17 @@ it under the Linux release exception, after it passes the release asset check:
 
 ### Run the AppImage
 
-The [latest release](https://github.com/chrissotraidis/bluewake/releases/latest) has a ready-made AppImage
-(`BlueWake-v0.12.0-linux-x86_64.AppImage` in 0.12.0); these steps work for it and for one you built.
+Download `BlueWake-v0.14.0-linux-x86_64.AppImage` from the [latest release](https://github.com/chrissotraidis/bluewake/releases/latest).
+Run these commands in the download folder. If you built your own AppImage, substitute its filename.
 
 1. Make the AppImage executable (you only need to do this once):
 
-       chmod +x BlueWake-x86_64.AppImage
+       chmod +x BlueWake-v0.14.0-linux-x86_64.AppImage
 
 2. Double-click or run the AppImage. If BlueWake does not have a usable
    remembered disc, it opens the graphical setup automatically:
 
-       ./BlueWake-x86_64.AppImage
+       ./BlueWake-v0.14.0-linux-x86_64.AppImage
 
 3. In **BlueWake Setup**:
 
@@ -372,7 +374,7 @@ The [latest release](https://github.com/chrissotraidis/bluewake/releases/latest)
    This works identically when using the application-menu launcher, Desktop
    shortcut, double-clicking the AppImage, or running:
 
-       ./BlueWake-x86_64.AppImage
+       ./BlueWake-v0.14.0-linux-x86_64.AppImage
 
    Installed shortcuts contain the AppImage's absolute path. If you move or
    rename the AppImage, launch it from its new location with `--setup`, leave
@@ -383,20 +385,20 @@ The [latest release](https://github.com/chrissotraidis/bluewake/releases/latest)
 To change the saved setup later, reopen the same window; its disc and texture
 fields are filled with the current remembered values:
 
-    ./BlueWake-x86_64.AppImage --setup
+    ./BlueWake-v0.14.0-linux-x86_64.AppImage --setup
 
 To use the former standalone ISO picker instead:
 
-    ./BlueWake-x86_64.AppImage --iso
+    ./BlueWake-v0.14.0-linux-x86_64.AppImage --iso
 
 You can also bypass setup and supply a disc for only this launch:
 
-    ./BlueWake-x86_64.AppImage --disc "/path/to/Wind Waker.iso"
+    ./BlueWake-v0.14.0-linux-x86_64.AppImage --disc "/path/to/Wind Waker.iso"
 
 If your system cannot mount AppImages with FUSE, open setup in extract-and-run
 mode instead. Launchers installed during this run remember the fallback:
 
-    APPIMAGE_EXTRACT_AND_RUN=1 ./BlueWake-x86_64.AppImage --setup
+    APPIMAGE_EXTRACT_AND_RUN=1 ./BlueWake-v0.14.0-linux-x86_64.AppImage --setup
 
 #### End-user dependencies
 
@@ -418,8 +420,43 @@ those alternatives. FUSE is also optional; use
 
 Run the AppImage setup in Steam Deck's Desktop Mode. It creates application-menu
 and Desktop launchers there; if extract-and-run mode was needed during setup,
-the generated launchers preserve that fallback. This improves Desktop Mode
-installation but does not add BlueWake to Steam's Gaming Mode library.
+the generated launchers preserve that fallback.
+
+It also adds BlueWake to **Steam's own library**, which is what makes it
+launchable from Gaming Mode: the setup window offers *Add BlueWake to the Steam
+library (Gaming Mode)* where Steam's Game Mode exists — a Deck (`SteamDeck=1`),
+SteamOS (`ID=steamos`), or a Game Mode image such as Bazzite — and leaves the
+option out everywhere else. There is no manual *Add a Non-Steam Game* step.
+
+The entry is written to Steam's own non-Steam shortcut list
+(`userdata/<account>/config/shortcuts.vdf`), with the same app id Steam would
+compute, so the tile can be given artwork later. What to know about it:
+
+- **Re-running setup repairs it.** A shortcut is matched by name: running setup
+  again with the same AppImage changes nothing, and running it after the
+  AppImage has moved or been renamed updates that one entry instead of adding a
+  second one. `./BlueWake-x86_64.AppImage --add-to-steam` does the same repair
+  without the rest of setup.
+- **With Steam running** — which on a Deck it always is — the entry is made
+  through SteamOS's own `steamos-add-to-steam`, so Steam adds it live instead of
+  the file being overwritten when it exits. Without that helper the window asks
+  for Steam to be closed first, and nothing is written rather than silently
+  lost.
+- **A Deck with more than one account directory** is not ambiguous: the one
+  whose `shortcuts.vdf` Steam has touched most recently is the account it is
+  signed in to, and that is the library written.
+- **If extract-and-run mode was needed**, the shortcut keeps it: Steam runs
+  `/usr/bin/env APPIMAGE_EXTRACT_AND_RUN=1 <the AppImage>`, the same command the
+  Desktop launcher carries.
+- **Nothing is forced through Proton.** The entry is a native Linux program, and
+  no compatibility tool is configured for it.
+- **`BLUEWAKE_STEAM=0`** turns all of this off: nothing is detected, offered or
+  written.
+
+The writer is covered by `tests/linux_steam_test.c` against synthetic shortcut
+lists — add, re-add (byte-identical), a moved AppImage, other games' entries
+left alone, and the refusal while Steam is running — with no Steam and no Deck
+involved.
 
 ## Releases
 
@@ -446,3 +483,13 @@ and `-mllvm -large-interval-freq-threshold=10` (the two superlinear passes), the
 flags the Windows builder uses, and then applies the certified native accelerators,
 fixed CPU/RAM, direct calls, gather pipe and a locally trained PGO profile — the
 pipeline that reaches 30 FPS (see docs/PERFORMANCE_OPTIMIZATIONS.md).
+
+## Preparing iOS module sources on Linux
+
+When `scripts/builder/padmint.py` invokes `scripts/linux/build.py --module-sources`
+(or `--source-only`), the builder configures `linux/CMakeLists.txt` with
+`-DBLUEWAKE_LINUX_EXTRACTOR_ONLY=ON` so only `bluewake_disc_extract` and `dolrecomp`
+are built, skipping Aurora, Dawn, SDL3, `pkg-config`, `ld.lld`, `llvm-profdata`, and
+x86-64 `-march` checks. This allows iOS module source preparation on both x86-64 and
+ARM64 Linux hosts using only Git, CMake 3.25+, Ninja, Python 3.10+, and a host C/C++
+compiler.

@@ -25,7 +25,8 @@ static const char* const kFileOrder[] = {
     "DOL_AURORA_ASPECT_FIT", "BLUEWAKE_PICTO_CROP", "BLUEWAKE_LOOSE_REL_RETRACES", "BLUEWAKE_PAUSE_UNFOCUSED", "BLUEWAKE_SHADERS_FIRST",
     "DOL_AURORA_FULLSCREEN", "DOL_AURORA_RENDER_SCALE", "DOL_AURORA_FRAME_INTERP", "DOL_AURORA_FRAME_INTERP_STEPS", "DOL_AURORA_FRAME_INTERP_PACING",
     "DOL_AURORA_FPS_POSITION", "DOL_AURORA_FORCE_ANISO", "DOL_AURORA_EDGE_SMOOTHING", "DOL_AURORA_GAME_DOF", "DOL_AURORA_GAME_DOF_START",
-    "BLUEWAKE_MODS", "BLUEWAKE_OPTIONS", "BLUEWAKE_STAGE_SELECT_TOGGLE", "BLUEWAKE_FOREST_WATER_KEEP_TREES", "BLUEWAKE_FOREST_WATER_30_MINUTES",
+    "BLUEWAKE_MODS", "BLUEWAKE_OPTIONS", "BLUEWAKE_HUD_UPPER_LEFT", "BLUEWAKE_HUD_UPPER_RIGHT", "BLUEWAKE_HUD_LOWER_LEFT",
+    "BLUEWAKE_HUD_LOWER_RIGHT", "BLUEWAKE_HUD_DYNAMIC", "BLUEWAKE_STAGE_SELECT_TOGGLE", "BLUEWAKE_FOREST_WATER_KEEP_TREES", "BLUEWAKE_FOREST_WATER_30_MINUTES",
     "BLUEWAKE_FADE_FRAMES", "BLUEWAKE_FAST_FORWARD", "BLUEWAKE_QUICK_DOORS", "BLUEWAKE_SAIL_ON_Z", "BLUEWAKE_CLIMB",
     "BLUEWAKE_CLIMB_STAMINA", "BLUEWAKE_JUMP_BUTTON", "BLUEWAKE_SPRINT_SPEED", "BLUEWAKE_SPRINT_CHOICE", "BLUEWAKE_TURBO",
     "BLUEWAKE_TURBO_SPEED", "BLUEWAKE_PAD_SWAP_AB", "BLUEWAKE_PAD_LAYOUT_PENDING", "BLUEWAKE_PAD_SWAP_LR", "BLUEWAKE_DPAD_MENUS",
@@ -35,9 +36,9 @@ static const char* const kFileOrder[] = {
     "BLUEWAKE_AIM_INVERT_Y", "BLUEWAKE_GYRO_AIM", "BLUEWAKE_GYRO_AIM_SPEED", "BLUEWAKE_HAPTICS", "BLUEWAKE_HAPTICS_STRENGTH",
     "BLUEWAKE_HAPTICS_TRIGGERS", "BLUEWAKE_LANGUAGE", "BLUEWAKE_DSP_MODE", "DOL_AURORA_EFFICIENT_EFFECTS", "BLUEWAKE_GATHER_PIPE_BATCH",
     "BLUEWAKE_DIRECT_GATE", "BLUEWAKE_MODULE_HUGEPAGES", "DOL_AURORA_CLOUD_NOISE_TEXTURE", "DOL_AURORA_AO_PACKED", "BLUEWAKE_PRESENT_MAILBOX",
-    "BLUEWAKE_NO_GAMESCOPE_WSI", "DOL_AURORA_GAME_DOF_FAST", "DOL_AURORA_EFFECT_MASK_FAST", "BLUEWAKE_MENU_PAUSES", "BLUEWAKE_MENU_TEXT_SIZE",
-    "BLUEWAKE_MENU_CONTRAST", "BLUEWAKE_MENU_PLACE", "BLUEWAKE_MENU_SIZE", "BLUEWAKE_TEXTURE_PACK_FOLDER", "BLUEWAKE_DOLPHIN_SAVE_FOLDER",
-    "DOL_AURORA_WINDOW", "BLUEWAKE_WINDOW_POSITION",
+    "BLUEWAKE_NO_GAMESCOPE_WSI", "DOL_AURORA_GAME_DOF_FAST", "DOL_AURORA_EFFECT_MASK_FAST", "BLUEWAKE_ART_FIXES", "BLUEWAKE_MENU_PAUSES",
+    "BLUEWAKE_MENU_TEXT_SIZE", "BLUEWAKE_MENU_CONTRAST", "BLUEWAKE_MENU_PLACE", "BLUEWAKE_MENU_SIZE", "BLUEWAKE_TEXTURE_PACK_FOLDER",
+    "BLUEWAKE_DOLPHIN_SAVE_FOLDER", "DOL_AURORA_WINDOW", "BLUEWAKE_WINDOW_POSITION",
 };
 
 // Each platform's rules, as the menus had them in code before the table held
@@ -202,6 +203,22 @@ int main() {
     const Setting* mask_fast = find("DOL_AURORA_EFFECT_MASK_FAST");
     assert(mask_fast != nullptr && mask_fast == dof_fast + 1 && mask_fast->tab == Tab::Config && mask_fast->group == nullptr);
     assert(!default_on(*mask_fast) && next_launch_on(*mask_fast));
+    // Then the art fixes (#545), a pane of their own, off by default until each
+    // platform is checked, read when the module loads (the "moduleart" mod).
+    const Setting* art = find("BLUEWAKE_ART_FIXES");
+    assert(art != nullptr && art == mask_fast + 1 && art->tab == Tab::Config && art->group != nullptr &&
+           std::strcmp(art->group, "Fixes") == 0);
+    for (const Os os : {Os::Windows, Os::Linux, Os::Mac})
+        assert(!default_on(*art, os) && next_launch_on(*art, os));
+    // The HUD's rows: every corner shown and Dynamic off, the game's own HUD;
+    // taken at once, in the Mods tab under Better Wind Waker, whose site they use.
+    const Setting* hud = find("BLUEWAKE_HUD_UPPER_LEFT");
+    assert(hud != nullptr && hud == find("BLUEWAKE_OPTIONS") + 1 && std::strcmp(hud->group, "HUD") == 0);
+    for (const Setting* s = hud; s != hud + 4; ++s)
+        assert(s->kind == Kind::Choice && s->tab == Tab::Mods && std::strcmp(s->fallback, "0") == 0 &&
+               !next_launch_on(*s));
+    const Setting* dynamic = find("BLUEWAKE_HUD_DYNAMIC");
+    assert(dynamic == hud + 4 && !default_on(*dynamic) && !next_launch_on(*dynamic));
     // A switch left empty (KEY= in an older settings file) shows its default,
     // as the game's readers take it: the stick camera is on there, not off.
     const bool stick = default_on(*find("BLUEWAKE_STICK_CAMERA"));

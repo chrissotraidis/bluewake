@@ -21,7 +21,7 @@ namespace bw_settings {
 
 enum class Kind { Bool, Int, Float, Choice, Text };
 // How a tab draws the setting. Switch, Slider and Chooser (a list's choices
-// as a row of cells, menu_shared.h's bw_menu_combo) are drawn by the shared
+// as one value with arrows and a dot each, menu_shared.h's bw_menu_combo) are drawn by the shared
 // draw_tab; Custom names a drawing function of its own (Smooth Motion's
 // rate, the FPS position, the texture pack, the remaps, Better Wind Waker's
 // options, the keyboard and controller tables); None is not drawn on its own at all.
@@ -223,8 +223,8 @@ inline constexpr Setting kSettings[] = {
     {.key = "DOL_AURORA_FULLSCREEN", .old_windows = "fullscreen", .kind = Kind::Bool,
      .label = "Start in fullscreen", .control = Control::Custom, .next_launch = Os::All},
     {.key = "DOL_AURORA_RENDER_SCALE", .old_windows = "render_scale", .kind = Kind::Int, .fallback = "0",
-     .high = 4.f, .label = "Render resolution", .control = Control::Chooser,
-     .note = "Each step draws the game's own picture that many times larger. Window follows the window's pixels."},
+     .high = 8.f, .label = "Render resolution", .control = Control::Chooser,
+     .note = "Each step draws the game's own picture that many times larger. Window follows the window's pixels. 5x and above need a strong GPU and look sharper mostly on 1440p screens and larger."},
     {.key = "DOL_AURORA_FRAME_INTERP", .old_windows = "smooth_motion", .kind = Kind::Bool,
      .label = "Smooth Motion (experimental)   (F10)", .control = Control::Custom},
     {.key = "DOL_AURORA_FRAME_INTERP_STEPS", .old_windows = "smooth_motion_fps", .kind = Kind::Choice,
@@ -266,6 +266,25 @@ inline constexpr Setting kSettings[] = {
     {.key = "BLUEWAKE_MODS", .old_windows = "betterww", .label = "Better Wind Waker", .tab = Tab::Mods,
      .control = Control::Custom, .next_launch = Os::All},
     {.key = "BLUEWAKE_OPTIONS", .tab = Tab::Mods, .next_launch = Os::All}, // Windows: option.NAME
+    // The HUD (game_options.c, hook_hud; through Better Wind Waker's "hud" site,
+    // so only with it on): each corner shown or hidden, and Dynamic fading the
+    // corners left shown when nothing needs them. All shown, Dynamic off: the
+    // game's own HUD. Take effect at once.
+    {.key = "BLUEWAKE_HUD_UPPER_LEFT", .kind = Kind::Choice, .fallback = "0", .label = "Upper left: hearts and magic",
+     .tab = Tab::Mods, .control = Control::Chooser, .group = "HUD"},
+    {.key = "BLUEWAKE_HUD_UPPER_RIGHT", .kind = Kind::Choice, .fallback = "0", .label = "Upper right: the buttons",
+     .tab = Tab::Mods, .control = Control::Chooser},
+    {.key = "BLUEWAKE_HUD_LOWER_LEFT", .kind = Kind::Choice, .fallback = "0", .label = "Lower left: the minimap",
+     .tab = Tab::Mods, .control = Control::Chooser,
+     .note = "Map only keeps the minimap and takes away the D-pad cross and its labels."},
+    {.key = "BLUEWAKE_HUD_LOWER_RIGHT", .kind = Kind::Choice, .fallback = "0", .label = "Lower right: rupees and keys",
+     .tab = Tab::Mods, .control = Control::Chooser},
+    {.key = "BLUEWAKE_HUD_DYNAMIC", .kind = Kind::Bool, .label = "Dynamic HUD", .tab = Tab::Mods,
+     .control = Control::Switch,
+     .note = "The corners left shown fade out when nothing needs them and come back when something does: the hearts "
+             "and magic when they change, the buttons when you use an item, both in a fight or locked on; rupees "
+             "and keys when you get or spend them; the D-pad cross when you press the D-pad. The minimap stays. "
+             "Needs Better Wind Waker on."},
     {.key = "BLUEWAKE_STAGE_SELECT_TOGGLE", .old_windows = "stage_select", .kind = Kind::Bool,
      .label = "Developers' stage select (F7)", .tab = Tab::Gameplay, .control = Control::Custom,
      .note = "F7 during play opens the menu the developers used to jump to any room, from your own file; F7 in the menu goes back. On a controller, Back (View on Xbox, Share or Create on PlayStation) opens these settings and the button below does the same. Off by default.",
@@ -515,6 +534,18 @@ inline constexpr Setting kSettings[] = {
              "them. Their edges can differ very slightly. Off by default; measured on a Steam Deck. "
              "Takes effect when BlueWake starts again.",
      .next_launch = Os::All},
+    // Fixes: corrections to how BlueWake draws the game, off by default until
+    // each platform has been checked. The art fixes (#545) are the "moduleart"
+    // mod's chunks (mods/moduleart/options.txt), so a build without mods has
+    // none and the switch does nothing there.
+    {.key = "BLUEWAKE_ART_FIXES", .kind = Kind::Bool,
+     .label = "Art fixes for flags, banners and capes (testing)", .tab = Tab::Config,
+     .control = Control::Switch,
+     .note = "Draws the reefs', Forsaken Fortress's and the cannon boats' flags, the floating barrels' "
+             "banners, Darknut's and Phantom Ganon's capes and the goal flag with their own art instead "
+             "of noise. Off by default while it is tested. Needs a build with mods. Takes effect when "
+             "BlueWake starts again.",
+     .group = "Fixes", .next_launch = Os::All},
     // The game waits while the menu is open, or runs on with its input kept from
     // it. Off on Windows until a paused game, and the picture behind the menu,
     // are checked there.

@@ -91,4 +91,32 @@ static inline BwStickTapAction bw_stick_tap_update(unsigned long long* started, 
     return BW_STICK_TAP_TIMED_OUT;
 }
 
+// Track whether the controller's right stick (rather than the keyboard's
+// C-stick, T F G H) is driving the C-stick input. When the controller right
+// stick moves past the dead zone, is clicked, or has an R3 first-person
+// transition running, controller mode is active. When the controller right
+// stick is truly at rest (within stick_in_use) and the pad still carries
+// non-zero C-stick axes from the keyboard, hand manual camera back to the
+// keyboard.
+static inline bool bw_stick_track_controller_source(bool was_controller, double stick_x, double stick_y,
+                                                    double dead_zone, double stick_in_use, bool click,
+                                                    bool tap_or_exit_active, int pad_substick_x, int pad_substick_y) {
+    const double tilt = sqrt(stick_x * stick_x + stick_y * stick_y);
+    if (tilt > dead_zone || click || tap_or_exit_active)
+        return true;
+    if (tilt <= stick_in_use && (pad_substick_x != 0 || pad_substick_y != 0))
+        return false;
+    return was_controller;
+}
+
+// With direct right-stick camera enabled and the controller driving the right
+// stick, dCamera_c::m144 (0 = manual C-stick camera mode 12, where up/down
+// zooms the camera in and out) must not remain latched at 0 after temporary
+// non-follow camera modes such as throwing a bomb (ForceLockOn, mode 2) or
+// talking to an NPC (dialogue).
+static inline bool bw_stick_should_clear_manual_camera(bool stick_on, bool controller_active,
+                                                       unsigned int manual_off_flag) {
+    return stick_on && controller_active && manual_off_flag == 0u;
+}
+
 #endif

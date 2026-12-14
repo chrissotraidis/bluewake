@@ -20,6 +20,8 @@
 #include <string>
 #include <system_error>
 
+#include "texture_pack_status.h"
+
 namespace bw_texture_pack {
 
 // The replacement textures in a Dolphin-format pack: its .png and .dds files,
@@ -86,18 +88,6 @@ class Counter {
     bool known_ = false;
 };
 
-// What the menu can see of the pack without the renderer: the host counts the
-// folder's textures itself, so this is the on-disk view, not the renderer's
-// registration count (which needs a RecompCore query, #336). Green when the
-// chosen folder holds textures, red when it does not, grey when no pack is on.
-enum class PackState { Off, Empty, Ready };
-
-inline PackState state_of(size_t textures, bool on) {
-    if (!on)
-        return PackState::Off;
-    return textures > 0 ? PackState::Ready : PackState::Empty;
-}
-
 // What an import left out: textures whose name already had a replacement, and
 // HD resources that could not be read. Amber, between the green of a pack that
 // loaded and the red of one that did not.
@@ -105,9 +95,10 @@ inline ImVec4 skipped_color() { return ImVec4(1.f, 0.78f, 0.33f, 1.f); }
 
 inline ImVec4 state_color(PackState s) {
     switch (s) {
-    case PackState::Ready: return ImVec4(0.35f, 0.9f, 0.45f, 1.f); // green
-    case PackState::Empty: return ImVec4(1.f, 0.4f, 0.35f, 1.f);   // red
-    default:               return ImVec4(0.6f, 0.6f, 0.62f, 1.f);  // grey
+    case PackState::Ready:   return ImVec4(0.35f, 0.9f, 0.45f, 1.f);  // green: loaded by renderer
+    case PackState::Pending: return skipped_color();                   // amber: waiting for next launch
+    case PackState::Empty:   return ImVec4(1.f, 0.4f, 0.35f, 1.f);    // red: empty or 0 loaded
+    default:                 return ImVec4(0.75f, 0.77f, 0.72f, 1.f); // grey: off
     }
 }
 

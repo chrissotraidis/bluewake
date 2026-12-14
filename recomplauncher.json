@@ -1,0 +1,232 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "chrissotraidis/bluewake",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your disc image (.iso or .gcm) of The Legend of Zelda: The Wind Waker (USA, GZLE01 rev 0).",
+      "help": "A Dolphin .rvz can be converted to an ISO in Dolphin: right-click the game, Convert File..., ISO.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": ["iso", "gcm"]
+        }
+      ],
+      "check": {
+        "ids": ["GZLE01"]
+      }
+    }
+  ],
+  "start": {
+    "program": ["BlueWake.exe", "BlueWake-x86_64.AppImage"],
+    "args": ["--disc", "{input:game}"],
+    "env": {
+      "BLUEWAKE_DATA_DIR": "{data}",
+      "BLUEWAKE_SETTINGS": "{data}/settings.ini",
+      "BLUEWAKE_STATE_DIR": "{data}/states",
+      "DOL_AURORA_CACHE_DIR": "{data}/cache",
+      "DOL_AURORA_USER_DIR": "{data}"
+    }
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        { "path": "{data}/settings.ini" }
+      ]
+    }
+  ],
+  "folders": {
+    "logs": [
+      { "path": "{data}/logs" }
+    ],
+    "mods": [
+      { "path": "{data}/Load/Textures" }
+    ]
+  },
+  "saves": [
+    "{data}/GZLE01.card",
+    "{data}/sram.bin",
+    "{data}/states",
+    "{data}/settings.ini"
+  ],
+  "settings": [
+    {
+      "id": "fullscreen",
+      "label": "Start in Fullscreen",
+      "group": "Display",
+      "help": "Open BlueWake in fullscreen when the game starts.",
+      "choices": [
+        { "label": "Windowed", "set": { "DOL_AURORA_FULLSCREEN": "0" } },
+        { "label": "Fullscreen", "set": { "DOL_AURORA_FULLSCREEN": "1" } }
+      ],
+      "defaults": { "DOL_AURORA_FULLSCREEN": "0" }
+    },
+    {
+      "id": "render_scale",
+      "label": "Render Resolution",
+      "group": "Display",
+      "help": "Internal rendering scale. Window matches the window size.",
+      "choices": [
+        { "label": "Window", "set": { "DOL_AURORA_RENDER_SCALE": "0" } },
+        { "label": "1x (480p)", "set": { "DOL_AURORA_RENDER_SCALE": "1" } },
+        { "label": "2x", "set": { "DOL_AURORA_RENDER_SCALE": "2" } },
+        { "label": "3x", "set": { "DOL_AURORA_RENDER_SCALE": "3" } },
+        { "label": "4x", "set": { "DOL_AURORA_RENDER_SCALE": "4" } },
+        { "label": "5x", "set": { "DOL_AURORA_RENDER_SCALE": "5" } },
+        { "label": "6x", "set": { "DOL_AURORA_RENDER_SCALE": "6" } },
+        { "label": "8x", "set": { "DOL_AURORA_RENDER_SCALE": "8" } }
+      ],
+      "defaults": { "DOL_AURORA_RENDER_SCALE": "0" }
+    },
+    {
+      "id": "aspect",
+      "label": "Widescreen",
+      "group": "Display",
+      "help": "Aspect ratio preset.",
+      "choices": [
+        { "label": "4:3 (Original)", "set": { "BLUEWAKE_ASPECT": "4:3" } },
+        { "label": "16:10", "set": { "BLUEWAKE_ASPECT": "16:10" } },
+        { "label": "16:9", "set": { "BLUEWAKE_ASPECT": "16:9" } },
+        { "label": "21:9", "set": { "BLUEWAKE_ASPECT": "21:9" } },
+        { "label": "21:9 (2560x1080)", "set": { "BLUEWAKE_ASPECT": "64:27" } },
+        { "label": "21:9 (3440x1440)", "set": { "BLUEWAKE_ASPECT": "43:18" } }
+      ],
+      "defaults": { "BLUEWAKE_ASPECT": "4:3" }
+    },
+    {
+      "id": "smooth_motion",
+      "label": "Smooth Motion",
+      "group": "Display",
+      "help": "Interpolates frames above the original 30 FPS (experimental).",
+      "choices": [
+        { "label": "Off", "set": { "DOL_AURORA_FRAME_INTERP": "0" } },
+        { "label": "60 FPS", "set": { "DOL_AURORA_FRAME_INTERP": "1", "DOL_AURORA_FRAME_INTERP_STEPS": "1" } },
+        { "label": "120 FPS", "set": { "DOL_AURORA_FRAME_INTERP": "1", "DOL_AURORA_FRAME_INTERP_STEPS": "3" } },
+        { "label": "Match Display", "set": { "DOL_AURORA_FRAME_INTERP": "1", "DOL_AURORA_FRAME_INTERP_STEPS": "display" } }
+      ],
+      "defaults": { "DOL_AURORA_FRAME_INTERP": "0", "DOL_AURORA_FRAME_INTERP_STEPS": "1" }
+    },
+    {
+      "id": "hd_look",
+      "label": "Wind Waker HD Look",
+      "group": "Display",
+      "help": "Turns on the rebuilt Wind Waker HD lighting and atmosphere.",
+      "choices": [
+        { "label": "Off", "set": { "BLUEWAKE_HD_LOOK": "0" } },
+        { "label": "On", "set": { "BLUEWAKE_HD_LOOK": "1" } }
+      ],
+      "defaults": { "BLUEWAKE_HD_LOOK": "0" }
+    },
+    {
+      "id": "edge_smoothing",
+      "label": "Edge Smoothing",
+      "group": "Display",
+      "help": "Post-process anti-aliasing before the HUD.",
+      "choices": [
+        { "label": "Off", "set": { "DOL_AURORA_EDGE_SMOOTHING": "0" } },
+        { "label": "FXAA Low", "set": { "DOL_AURORA_EDGE_SMOOTHING": "1" } },
+        { "label": "FXAA Medium", "set": { "DOL_AURORA_EDGE_SMOOTHING": "2" } },
+        { "label": "FXAA High", "set": { "DOL_AURORA_EDGE_SMOOTHING": "3" } },
+        { "label": "SMAA Low", "set": { "DOL_AURORA_EDGE_SMOOTHING": "4" } },
+        { "label": "SMAA Medium", "set": { "DOL_AURORA_EDGE_SMOOTHING": "5" } },
+        { "label": "SMAA High", "set": { "DOL_AURORA_EDGE_SMOOTHING": "6" } }
+      ],
+      "defaults": { "DOL_AURORA_EDGE_SMOOTHING": "0" }
+    },
+    {
+      "id": "anisotropy",
+      "label": "Texture Filtering",
+      "group": "Display",
+      "help": "Forced anisotropic filtering for distant textures.",
+      "choices": [
+        { "label": "Off", "set": { "DOL_AURORA_FORCE_ANISO": "1" } },
+        { "label": "2x", "set": { "DOL_AURORA_FORCE_ANISO": "2" } },
+        { "label": "4x", "set": { "DOL_AURORA_FORCE_ANISO": "4" } },
+        { "label": "8x", "set": { "DOL_AURORA_FORCE_ANISO": "8" } },
+        { "label": "16x", "set": { "DOL_AURORA_FORCE_ANISO": "16" } }
+      ],
+      "defaults": { "DOL_AURORA_FORCE_ANISO": "1" }
+    },
+    {
+      "id": "show_fps",
+      "label": "Show Frame Rate",
+      "group": "Display",
+      "help": "Display the FPS overlay.",
+      "choices": [
+        { "label": "Off", "set": { "DOL_AURORA_SHOW_FPS": "0" } },
+        { "label": "On", "set": { "DOL_AURORA_SHOW_FPS": "1" } }
+      ],
+      "defaults": { "DOL_AURORA_SHOW_FPS": "0" }
+    },
+    {
+      "id": "stick_camera",
+      "label": "Right-Stick Camera",
+      "group": "Controls",
+      "help": "Direct right-stick camera and aiming, or the original GameCube C-stick camera.",
+      "choices": [
+        { "label": "Direct", "set": { "BLUEWAKE_STICK_CAMERA": "1" } },
+        { "label": "GameCube", "set": { "BLUEWAKE_STICK_CAMERA": "0" } }
+      ],
+      "defaults": { "BLUEWAKE_STICK_CAMERA": "1" }
+    },
+    {
+      "id": "mouse_camera",
+      "label": "Mouse Camera",
+      "group": "Controls",
+      "help": "Click the game window to turn the camera with the mouse.",
+      "choices": [
+        { "label": "On", "set": { "BLUEWAKE_MOUSE_CAMERA": "1" } },
+        { "label": "Off", "set": { "BLUEWAKE_MOUSE_CAMERA": "0" } }
+      ],
+      "defaults": { "BLUEWAKE_MOUSE_CAMERA": "1" }
+    },
+    {
+      "id": "nintendo_layout",
+      "label": "Nintendo Button Layout",
+      "group": "Controls",
+      "help": "Swaps A/B and X/Y so Switch controllers match their face labels.",
+      "choices": [
+        { "label": "Standard", "set": { "BLUEWAKE_PAD_SWAP_AB": "0" } },
+        { "label": "Nintendo", "set": { "BLUEWAKE_PAD_SWAP_AB": "1" } }
+      ],
+      "defaults": { "BLUEWAKE_PAD_SWAP_AB": "0" }
+    },
+    {
+      "id": "haptics",
+      "label": "Controller Vibration",
+      "group": "Controls",
+      "help": "Rumble style for connected controllers.",
+      "choices": [
+        { "label": "Enhanced", "set": { "BLUEWAKE_HAPTICS": "enhanced" } },
+        { "label": "Classic", "set": { "BLUEWAKE_HAPTICS": "classic" } },
+        { "label": "Off", "set": { "BLUEWAKE_HAPTICS": "off" } }
+      ],
+      "defaults": { "BLUEWAKE_HAPTICS": "enhanced" }
+    },
+    {
+      "id": "jump_sprint",
+      "label": "Jump & Sprint",
+      "group": "Gameplay",
+      "help": "Adds a dedicated jump key/bumper and sprint toggle.",
+      "choices": [
+        { "label": "Off", "set": { "BLUEWAKE_JUMP_BUTTON": "0", "BLUEWAKE_SPRINT_SPEED": "1" } },
+        { "label": "On", "set": { "BLUEWAKE_JUMP_BUTTON": "1", "BLUEWAKE_SPRINT_SPEED": "1.5" } }
+      ],
+      "defaults": { "BLUEWAKE_JUMP_BUTTON": "0", "BLUEWAKE_SPRINT_SPEED": "1" }
+    },
+    {
+      "id": "pause_unfocused",
+      "label": "Pause in Background",
+      "group": "Gameplay",
+      "help": "Pause the game when another window is in front.",
+      "choices": [
+        { "label": "Off", "set": { "BLUEWAKE_PAUSE_UNFOCUSED": "0" } },
+        { "label": "On", "set": { "BLUEWAKE_PAUSE_UNFOCUSED": "1" } }
+      ],
+      "defaults": { "BLUEWAKE_PAUSE_UNFOCUSED": "0" }
+    }
+  ]
+}
