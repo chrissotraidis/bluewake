@@ -548,7 +548,7 @@ inline constexpr Setting kSettings[] = {
     // tells Wind Waker to speak (#652). A USA disc carries English only; the
     // row is here so the path works end to end before a donor disc exists.
     {.key = "BLUEWAKE_GAME_LANGUAGE", .kind = Kind::Choice, .fallback = "0",
-     .label = "Game language", .tab = Tab::Config, .control = Control::Chooser,
+     .label = "Game language", .tab = Tab::Config, .control = Control::Custom,
      .note = "The language the game's own text is read in, written into the console's save chip before the game starts. A USA disc carries English only."},
     {.key = "BLUEWAKE_MENU_TEXT_SIZE", .kind = Kind::Choice, .fallback = "1", .label = "Menu text size",
      .tab = Tab::Config, .control = Control::Chooser},

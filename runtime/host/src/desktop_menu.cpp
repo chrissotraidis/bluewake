@@ -13,6 +13,7 @@
 #include "button_remap.h"
 #include "controller_face_swap.h"
 #include "desktop_theme.h"
+#include "disc_import.h"      // what text the disc carries (#652)
 #include "dolphin_save_menu.h"
 #include "fps_position.h"
 #include "input_remap.h"
@@ -126,11 +127,6 @@ const char* const kPerfShown[] = {"Off", "Frame rate", "Full panel"};
 const char* const kPerfStored[] = {"off", "fps", "full"};
 const char* const kInterpPacingShown[] = {"Automatic", "Never pause", "Step down (experimental)"};
 const char* const kInterpPacingStored[] = {"", "0", "step"};
-// The game's own language (#652): the OSGetLanguage number the host writes into
-// the save chip. A USA disc carries English and nothing else, so that is the
-// whole list until a donor disc's text is installed.
-const char* const kGameLanguagesShown[] = {"English"};
-const char* const kGameLanguagesStored[] = {"0"};
 
 // Beside the control when it fits there. A list or a slider fills its line,
 // and after one the note went past the edge and, wrapped to nothing there, was
@@ -508,6 +504,25 @@ bool draw_custom(const bw_settings::Setting& s) {
             toggle_fullscreen();
         return true;
     }
+    if (std::strcmp(s.key, "BLUEWAKE_GAME_LANGUAGE") == 0) {
+        // The game's own text (#652): the choice, and under it what the disc
+        // this install was prepared from carries. That sentence is the first
+        // run's record (`disc-text.txt`, written by bluewake_disc_prepare),
+        // read here rather than guessed: a USA disc has English and nothing
+        // else, so that is the whole list until a donor disc is installed.
+        static const char* const kGameLanguagesShown[] = {"English"};
+        int at = 0;
+        if (bw_menu_combo(s.label, &at, kGameLanguagesShown, 1))
+            set_env(s.key, std::to_string(at).c_str());
+        BluewakeDiscText text;
+        if (bluewake_disc_text_read(data_dir().c_str(), &text) == 0 && text.languages[0] != '\0') {
+            ImGui::TextDisabled("This disc has: %s", text.languages);
+        } else {
+            ImGui::TextDisabled("This disc has not been scanned: the first run's import records "
+                                "what text a disc carries.");
+        }
+        return true;
+    }
     if (std::strcmp(s.key, "DOL_AURORA_FRAME_INTERP") == 0) {
         // The switch and its rate are one list. The display's choice is named
         // Display, not its rate, which can be one of the fixed choices (120 Hz);
@@ -808,12 +823,6 @@ bool choices(const char* key, const char* const** shown, const char* const** sto
         *shown = bw_desktop::kPerfShown;
         *stored = bw_desktop::kPerfStored;
         *count = 3;
-        return true;
-    }
-    if (std::strcmp(key, "BLUEWAKE_GAME_LANGUAGE") == 0) {
-        *shown = bw_desktop::kGameLanguagesShown;
-        *stored = bw_desktop::kGameLanguagesStored;
-        *count = 1;
         return true;
     }
     if (std::strcmp(key, "DOL_AURORA_FORCE_ANISO") == 0) {
