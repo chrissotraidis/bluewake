@@ -148,34 +148,33 @@ static void write_image(const char* path, Entry* entries, int count,
     free(fst);
 }
 
-// The USA layout: root, res{ Msg{ bmgres.arc, bmgresh.arc }, Font{ fontres.arc } },
-// and rels/ plus RELS.arc beside them.
+// The USA layout, as measured on a retail GZLE01 rev 0: root,
+// res{ Msg{ bmgres.arc, bmgresh.arc, fontres.arc } }, and rels/ plus RELS.arc
+// beside them. The font lives under res/Msg, not a res/Font of its own.
 static void usa_entries(Entry* e, uint32_t arc_off, uint32_t arc_size) {
-    e[0] = (Entry){"", 1, 9, 0, 0};                       // 0 root
-    e[1] = (Entry){"res", 1, 7, 0, 0};                    // 1
-    e[2] = (Entry){"Msg", 1, 5, 0, 0};                    // 2
+    e[0] = (Entry){"", 1, 8, 0, 0};                       // 0 root
+    e[1] = (Entry){"res", 1, 6, 0, 0};                    // 1
+    e[2] = (Entry){"Msg", 1, 6, 0, 0};                    // 2
     e[3] = (Entry){"bmgres.arc", 0, 0, arc_off, 640672};  // 3
     e[4] = (Entry){"bmgresh.arc", 0, 0, arc_off, 2848};   // 4
-    e[5] = (Entry){"Font", 1, 7, 0, 0};                   // 5
-    e[6] = (Entry){"fontres.arc", 0, 0, arc_off, 34304};  // 6
-    e[7] = (Entry){"rels", 1, 8, 0, 0};                   // 7, no children
-    e[8] = (Entry){"RELS.arc", 0, 0, arc_off, arc_size};  // 8
+    e[5] = (Entry){"fontres.arc", 0, 0, arc_off, 34304};  // 5
+    e[6] = (Entry){"rels", 1, 7, 0, 0};                   // 6, no children
+    e[7] = (Entry){"RELS.arc", 0, 0, arc_off, arc_size};  // 7
 }
 
-// The PAL layout: res{ Msg{ data0 .. data4 }, Font{ fontres.arc } }.
+// The PAL layout: res{ Msg{ data0 .. data4, fontres.arc } }.
 static void pal_entries(Entry* e, uint32_t arc_off, uint32_t arc_size) {
-    e[0] = (Entry){"", 1, 12, 0, 0};
-    e[1] = (Entry){"res", 1, 10, 0, 0};
-    e[2] = (Entry){"Msg", 1, 8, 0, 0};
+    e[0] = (Entry){"", 1, 11, 0, 0};
+    e[1] = (Entry){"res", 1, 9, 0, 0};
+    e[2] = (Entry){"Msg", 1, 9, 0, 0};
     e[3] = (Entry){"data0", 0, 0, arc_off, 640736};
     e[4] = (Entry){"data1", 0, 0, arc_off, 664736};
     e[5] = (Entry){"data2", 0, 0, arc_off, 586880};
     e[6] = (Entry){"data3", 0, 0, arc_off, 539136};
     e[7] = (Entry){"data4", 0, 0, arc_off, 538912};
-    e[8] = (Entry){"Font", 1, 10, 0, 0};
-    e[9] = (Entry){"fontres.arc", 0, 0, arc_off, 34816};
-    e[10] = (Entry){"rels", 1, 11, 0, 0};  // no children
-    e[11] = (Entry){"RELS.arc", 0, 0, arc_off, arc_size};
+    e[8] = (Entry){"fontres.arc", 0, 0, arc_off, 34816};
+    e[9] = (Entry){"rels", 1, 10, 0, 0};  // no children
+    e[10] = (Entry){"RELS.arc", 0, 0, arc_off, arc_size};
 }
 
 static int read_file(const char* path, char* out, size_t size) {
@@ -200,7 +199,7 @@ int main(void) {
     // 1. A USA disc: one archive and its font, which means English.
     snprintf(iso, sizeof iso, "%s/GZLE01.iso", root);
     usa_entries(entries, 0, (uint32_t)arc_size);
-    write_image(iso, entries, 9, arc, arc_size, sha);
+    write_image(iso, entries, 8, arc, arc_size, sha);
     setenv("BLUEWAKE_ACCEPT_DOL_SHA1", sha, 1);
     BluewakeDiscText text;
     error[0] = '\0';
@@ -208,11 +207,11 @@ int main(void) {
     assert(strcmp(text.languages, "English") == 0);
     assert(strcmp(text.tags, "en") == 0);
     assert(text.pal == 0);
-    assert(text.archive_count == 2);  // bmgres.arc and its bmgresh.arc companion
+    assert(text.archive_count == 3);  // bmgres.arc, bmgresh.arc, fontres.arc
     assert(strcmp(text.archives[0], "res/Msg/bmgres.arc") == 0);
     assert(text.bytes[0] == 640672);
     assert(text.has_font == 1);
-    assert(strcmp(text.font, "res/Font/fontres.arc") == 0);
+    assert(strcmp(text.font, "res/Msg/fontres.arc") == 0);
 
     // 2. The import records that beside the game files, and it reads back.
     snprintf(out, sizeof out, "%s/out", root);
@@ -226,25 +225,25 @@ int main(void) {
     char record[1024];
     assert(read_file(path, record, sizeof record) == 0);
     assert(strstr(record, "languages = en") != NULL);
-    assert(strstr(record, "font = res/Font/fontres.arc") != NULL);
+    assert(strstr(record, "font = res/Msg/fontres.arc") != NULL);
     assert(strstr(record, "archive.0 = res/Msg/bmgres.arc 640672") != NULL);
     BluewakeDiscText again;
     assert(bluewake_disc_text_read(out, &again) == 0);
     assert(strcmp(again.tags, "en") == 0);
-    assert(again.archive_count == 2);
+    assert(again.archive_count == 3);
     assert(again.has_font == 1);
 
     // 3. A PAL disc: five numbered archives, one per language.
     snprintf(iso, sizeof iso, "%s/pal.iso", root);
     pal_entries(entries, 0, (uint32_t)arc_size);
-    write_image(iso, entries, 12, arc, arc_size, sha);
+    write_image(iso, entries, 11, arc, arc_size, sha);
     setenv("BLUEWAKE_ACCEPT_DOL_SHA1", sha, 1);
     error[0] = '\0';
     assert(bluewake_disc_text_scan(iso, &text, error, sizeof error) == 0);
     assert(strcmp(text.tags, "en,de,fr,es,it") == 0);
     assert(strcmp(text.languages, "English, German, French, Spanish, Italian") == 0);
     assert(text.pal == 1);
-    assert(text.archive_count == 5);
+    assert(text.archive_count == 6);  // data0 .. data4 and the font
     assert(text.has_font == 1);
 
     // 4. A disc with no message archive says so instead of guessing.

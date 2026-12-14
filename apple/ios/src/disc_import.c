@@ -579,16 +579,15 @@ static int scan_rel_entries(FILE* f, const uint8_t* fst, uint32_t fst_size,
 // ---------------------------------------------------------------------------
 // What text the disc carries (#652).
 //
-// The game's dialogue, and the font it is drawn in, live on the disc as data:
-// `res/Msg/bmgres.arc` holds it on a USA image, and a PAL image holds five
-// archives, one per language, under `res/Msg/data0` .. `data4` (the layout the
-// prior-art text-swap tool documents). Neither takes part in the import — the
-// module is code, this is data — but the first run can say what a disc has, and
-// record it for the menu to read later. The file table is already in hand here,
-// so the scan costs one walk of it.
-
-#define BW_TEXT_ARCHIVES 8
-#define BW_TEXT_PATH 96
+// The game's text, and the font it is drawn in, live on the disc as data under
+// `res/Msg`: `bmgres.arc` is the dialogue, `fontres.arc` the font, and the menu,
+// item and name text is in `msgres.arc`, `menures.arc`, `itemres.arc` and their
+// neighbours (measured on a retail GZLE01 rev 0: 37 entries under res/Msg, and
+// no res/Font at all). A PAL image holds five dialogue archives instead, one per
+// language, under `res/Msg/data0` .. `data4`, as the prior-art text-swap tool
+// documents. None of it takes part in the import — the module is code, this is
+// data — but the first run can say what a disc has, and record it for the menu
+// to read later. The file table is already in hand here, so it costs one walk.
 
 void bluewake_disc_text_defaults(BluewakeDiscText* text) {
     if (text == NULL)
@@ -628,29 +627,25 @@ static void scan_text_entries(const uint8_t* fst, uint32_t fst_size,
             }
             continue;
         }
-        if (depth != 2 || strcmp(dir_name[0], "res") != 0)
+        if (depth != 2 || strcmp(dir_name[0], "res") != 0 ||
+            strcmp(dir_name[1], "Msg") != 0)
             continue;
-        const int msg = strcmp(dir_name[1], "Msg") == 0;
-        const int font = strcmp(dir_name[1], "Font") == 0;
-        if (font && !text->has_font) {
-            text->has_font = 1;
-            snprintf(text->font, sizeof text->font, "res/Font/%s", name);
-            continue;
-        }
-        if (!msg)
-            continue;
-        // The five PAL archives, and the one USA/JP archive (plus its 2.8 KB
-        // companion `bmgresh.arc`).
-        if (strncmp(name, "data", 4) == 0 && name[4] >= '0' && name[4] <= '4' &&
-            name[5] == '\0')
-            pal[name[4] - '0'] = 1;
-        else if (strcmp(name, "bmgres.arc") != 0 && strcmp(name, "bmgresh.arc") != 0)
-            continue;
+        // Every file under res/Msg is one of the game's text archives: the
+        // dialogue, the font, or one of the menu/item/name archives. Record
+        // them all — a donor disc's copy is exactly this set.
         if (text->archive_count < BW_TEXT_ARCHIVES) {
             snprintf(text->archives[text->archive_count], BW_TEXT_PATH, "res/Msg/%s", name);
             text->bytes[text->archive_count] = (int64_t)be32(e + 8);
             ++text->archive_count;
         }
+        if (strcmp(name, "fontres.arc") == 0 && !text->has_font) {
+            text->has_font = 1;
+            snprintf(text->font, sizeof text->font, "res/Msg/%s", name);
+        }
+        // PAL's five dialogue archives, numbered: data0 is English and so on.
+        if (strncmp(name, "data", 4) == 0 && name[4] >= '0' && name[4] <= '4' &&
+            name[5] == '\0')
+            pal[name[4] - '0'] = 1;
     }
     int tags = 0, names = 0;
     text->languages[0] = '\0';
@@ -671,7 +666,7 @@ static void scan_text_entries(const uint8_t* fst, uint32_t fst_size,
             break;
     }
     text->pal = any_pal;
-    // Nothing under res/Msg: say so rather than call it English.
+    // No dialogue archive on the disc: say so rather than call it English.
     if (text->archive_count == 0) {
         snprintf(text->languages, sizeof text->languages, "%s", "Unknown");
         snprintf(text->tags, sizeof text->tags, "%s", "");
@@ -712,7 +707,7 @@ static int write_text_record(const BluewakeDiscText* text, const char* out_dir,
 }
 
 // What the scan found, for the log and the setup window: "English
-// (res/Msg/bmgres.arc, res/Font/fontres.arc)".
+// (res/Msg/bmgres.arc, res/Msg/fontres.arc)".
 void bluewake_disc_text_sentence(const BluewakeDiscText* text, char* out, size_t size) {
     if (text == NULL || size == 0)
         return;

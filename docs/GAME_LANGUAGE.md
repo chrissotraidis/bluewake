@@ -13,7 +13,7 @@ The game's text is data on the disc, not code:
 
 | Disc | Where the text is | Languages |
 | --- | --- | --- |
-| USA `GZLE01` rev 0 | `res/Msg/bmgres.arc` (+ `bmgresh.arc`), font in `res/Font` | English |
+| USA `GZLE01` rev 0 | `res/Msg/bmgres.arc` (+ `bmgresh.arc`), the font in `res/Msg/fontres.arc`, the menu and item text in `msgres.arc`/`menures.arc`/… | English |
 | PAL `GZLP01` | `res/Msg/data0` … `data4`, one archive per language | English, German, French, Spanish, Italian |
 | Japan `GZLJ01` | one archive, as the USA disc | Japanese |
 
@@ -29,7 +29,7 @@ copied into this repository or a release.
 
    ```text
    languages = en
-   font = res/Font/fontres.arc
+   font = res/Msg/fontres.arc
    archive.0 = res/Msg/bmgres.arc 640672
    ```
 

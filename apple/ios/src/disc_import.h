@@ -40,12 +40,13 @@ int bluewake_disc_space_verdict(const char* out_dir, int64_t needed,
                                int64_t available, char* error,
                                size_t error_size);
 
-// What text the disc carries (#652): the message archives under `res/Msg` and
-// the font under `res/Font`, and the languages those archives mean. A USA disc
-// holds one archive and is English; a PAL disc holds `res/Msg/data0` .. `data4`,
+// What text the disc carries (#652): every archive under `res/Msg` — the
+// dialogue, the font, and the menu/item/name archives — and the languages those
+// archives mean. A USA disc
+// holds one dialogue archive and is English; a PAL disc holds `data0` .. `data4`,
 // one per language. Read from the file table only: nothing is extracted, so
 // this is the game's data being described, not taken.
-#define BW_TEXT_ARCHIVES 8
+#define BW_TEXT_ARCHIVES 48
 #define BW_TEXT_PATH 96
 
 typedef struct BluewakeDiscText {
@@ -54,7 +55,7 @@ typedef struct BluewakeDiscText {
     long long bytes[BW_TEXT_ARCHIVES];
     int pal;                  // five numbered archives: one per language
     int has_font;
-    char font[BW_TEXT_PATH];  // e.g. "res/Font/fontres.arc"
+    char font[BW_TEXT_PATH];  // e.g. "res/Msg/fontres.arc"
     char languages[64];       // "English" / "English, German, ..." / "Unknown"
     char tags[16];            // "en" / "en,de,fr,es,it"
 } BluewakeDiscText;
