@@ -36,6 +36,7 @@ option reveal_sea_chart    15 off Reveal the full sea chart (new games)
 option sea_compass         16 off Correct the sea compass (east and west)
 option hd_triforce         17 off Shorter Triforce quest, as in Wind Waker HD
 option no_heart_pulse      18 off No heart pulsing (the gauge holds still)
+option hd_wallet           20 off A 500 Rupee wallet from the start, as in Wind Waker HD
 option hud                 19 off The HUD settings (not in this list: on with the mod)
 
 # Instant text: every message draws at once and its timed waits are dropped
@@ -180,6 +181,16 @@ hook d_a_tbox.rel+0x2764 hd_triforce after 6     # rlwinm r4, r0, 24, 24, 31: th
 # zero alpha dMeter_heartInit leaves it with and is never drawn; the heart's own
 # panes are drawn as before.
 site 0x801F12A4 no_heart_pulse insn 0x60000000 # bl fopMsgM_setNowAlpha: the beat's fade
+
+# A 500 Rupee wallet from the start (BlueWake's own; Better Wind Waker has no
+# such setting): as in Wind Waker HD, the first wallet holds 500 Rupees instead
+# of 200; the two upgrades still hold 1000 and 5000. dMeter_rupyMove caps the
+# Rupees at the wallet's size, and Beedle's Shop Ship (daNpc_Bs1) works out
+# how many Rupees fit when he buys Spoils; each picks the size from the
+# wallet. The counter shows three digits for the first wallet, enough for 500.
+site 0x801FC360 hd_wallet insn 0x380001F4              # li r0, 200 -> 500: the Rupee cap
+site d_a_npc_bs1.rel+0x1138 hd_wallet insn 0x380001F4  # li r0, 200 -> 500: room in the wallet
+site d_a_npc_bs1.rel+0x11A8 hd_wallet insn 0x380001F4  # li r0, 200 -> 500: what he pays
 
 # The HUD (BlueWake's own, #675): each corner shown or hidden, and a dynamic
 # HUD that fades the corners out when nothing needs them (game_options.c,
