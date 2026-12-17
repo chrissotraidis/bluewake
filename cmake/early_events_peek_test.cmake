@@ -1,0 +1,5 @@
+add_executable(bluewake_early_events_peek_test "${BLUEWAKE_REPO_ROOT}/tests/early_events_peek_test.c")
+target_include_directories(bluewake_early_events_peek_test PRIVATE "${BLUEWAKE_REPO_ROOT}/runtime/host/src")
+target_link_libraries(bluewake_early_events_peek_test PRIVATE SDL3::SDL3)
+add_test(NAME bluewake_early_events_peek_test COMMAND bluewake_early_events_peek_test)
+set_tests_properties(bluewake_early_events_peek_test PROPERTIES TIMEOUT 15)
