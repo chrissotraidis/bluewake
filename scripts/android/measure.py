@@ -151,8 +151,11 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
 
     def adb_run(*command, check=True):
-        return subprocess.run([adb, "-s", serial, *[str(c) for c in command]], check=check,
-                              capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+        done = subprocess.run([adb, "-s", serial, *[str(c) for c in command]],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if check and done.returncode:
+            sys.exit(f"adb {command[0]} failed: {(done.stderr or done.stdout).strip()}")
+        return done.stdout
 
     def shell(command, check=True):
         return adb_run("shell", command, check=check)
