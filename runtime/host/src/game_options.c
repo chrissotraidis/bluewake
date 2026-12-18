@@ -21,6 +21,8 @@ enum {
     HOOK_SAIL_STEADY = 7,
     HOOK_ART_FIX = 8,
     HOOK_HUD = 9,
+    HOOK_HERO_DAMAGE = 10,
+    HOOK_HERO_NO_HEARTS = 11,
 };
 
 typedef u32 (*NativeHookFn)(CPUState* ctx, u32 id);
@@ -396,6 +398,33 @@ static u32 hook_hud(CPUState* cpu) {
     return 0u;
 }
 
+// Hero Mode, at the start of daPy_lk_c::setDamagePoint(f32): every loss of
+// life Link takes (f1 below zero) counts twice, as in Wind Waker HD. Enemies,
+// traps, fire and lava all take life through this function; healing (f1 above
+// zero) is left alone.
+static u32 hook_hero_damage(CPUState* cpu) {
+    const float amount = (float)cpu->fpr[1];
+    if (amount < 0.0f)
+        set_single(cpu, 1, amount * 2.0f);
+    return 0u;
+}
+
+// Hero Mode, in daItem_c::_daItem_create once the item's number is in r0: a
+// Recovery Heart (0x00) or three of them (0x1E) is not created, the way the
+// game skips an item that was already picked up (setLoadError and
+// cPhs_ERROR_e at 0x800F5574). Grass, pots, enemies and placed hearts all
+// create their hearts here; fairies, potions, Heart Pieces, Heart Containers
+// and chests' items are other items or actors.
+static u32 hook_hero_no_hearts(CPUState* cpu) {
+    const u32 item = cpu->gpr[0] & 0xFFu;
+    if (item != 0x00u && item != 0x1Eu)
+        return 0u;
+    static u32 skipped;
+    if (++skipped <= 3u || skipped % 50u == 0u)
+        fprintf(stderr, "[options] hero mode: no Recovery Heart (item 0x%02X, %u so far)\n", item, skipped);
+    return 0x800F5574u;
+}
+
 static u32 native_hook(CPUState* cpu, u32 id) {
     // The first call of each hook is logged: it shows a setting's code ran.
     static u32 seen;
@@ -435,6 +464,10 @@ static u32 native_hook(CPUState* cpu, u32 id) {
         return 0u;
     case HOOK_HUD:
         return hook_hud(cpu);
+    case HOOK_HERO_DAMAGE:
+        return hook_hero_damage(cpu);
+    case HOOK_HERO_NO_HEARTS:
+        return hook_hero_no_hearts(cpu);
     default:
         return 0u;
     }
