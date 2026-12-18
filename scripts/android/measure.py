@@ -254,7 +254,8 @@ def main():
         shell(f"am start -n {args.package}/{ACTIVITY} --ez showWhenLocked true")
         log = None
         for _ in range(30):
-            new = sorted(set(shell(f"ls {files}/logs", False).split()) - before)
+            # Not the session-in-progress marker the app keeps beside them.
+            new = sorted(n for n in set(shell(f"ls {files}/logs", False).split()) - before if n.endswith(".log"))
             if new:
                 log = new[-1]
                 break

@@ -34,7 +34,7 @@ def log(looks):
 if "ls " in command and "main.dol" in command: print("/x/main.dol")
 elif command.startswith("shell am start"): (state / "started").touch()
 elif command.startswith("shell ls") and command.endswith("/logs"):
-    print("session-old.log" + (" session-new.log" if (state / "started").exists() else ""))
+    print("session-old.log" + (" session-new.log session-in-progress" if (state / "started").exists() else ""))
 elif "tail -c" in command: log(tick("looks"))
 elif command.startswith("shell cat") and "session-new.log" in command: log(int((state / "looks").read_text()))
 elif "pidof" in command: print(1234)
