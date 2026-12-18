@@ -37,6 +37,7 @@ option sea_compass         16 off Correct the sea compass (east and west)
 option hd_triforce         17 off Shorter Triforce quest, as in Wind Waker HD
 option no_heart_pulse      18 off No heart pulsing (the gauge holds still)
 option hd_wallet           20 off A 500 Rupee wallet from the start, as in Wind Waker HD
+option faster_salvage      21 off Faster salvaging, as in Wind Waker HD
 option hud                 19 off The HUD settings (not in this list: on with the mod)
 
 # Instant text: every message draws at once and its timed waits are dropped
@@ -191,6 +192,14 @@ site 0x801F12A4 no_heart_pulse insn 0x60000000 # bl fopMsgM_setNowAlpha: the bea
 site 0x801FC360 hd_wallet insn 0x380001F4              # li r0, 200 -> 500: the Rupee cap
 site d_a_npc_bs1.rel+0x1138 hd_wallet insn 0x380001F4  # li r0, 200 -> 500: room in the wallet
 site d_a_npc_bs1.rel+0x11A8 hd_wallet insn 0x380001F4  # li r0, 200 -> 500: what he pays
+# Faster salvaging (BlueWake's own; Better Wind Waker has no such setting): as
+# in Wind Waker HD, the salvage arm hauls a find up four times as fast, and its
+# rope goes down and comes back up empty twice as fast. daShip_c::incRopeCnt
+# lengthens or shortens the rope by its first argument in 10-unit segments a
+# frame, between 20 and 250 (it clamps, so the ends are still reached exactly).
+site d_a_ship.rel+0x4F70 faster_salvage insn 0x38800004 # li r4, 2 -> 4: procCrane, lowering
+site d_a_ship.rel+0x5018 faster_salvage insn 0x3880FFFC # li r4, -2 -> -4: procCrane, back up empty
+site d_a_ship.rel+0x5464 faster_salvage insn 0x3880FFFC # li r4, -1 -> -4: procCraneUp, hauling a find
 
 # The HUD (BlueWake's own, #675): each corner shown or hidden, and a dynamic
 # HUD that fades the corners out when nothing needs them (game_options.c,
