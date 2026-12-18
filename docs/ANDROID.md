@@ -295,6 +295,19 @@ build first; `--headless` measures without drawing or pacing; `--env` adds launc
 player's display settings). `--probe` also logs the player's position, to check the spot; since #297 it keeps
 the full overlap watch on from a card save, so measure speed without it. The card is only read.
 
+`--warm 10` plays ten minutes at the spot before counting, for the speed a warm phone holds. The result gives the
+clock caps before the launch (`start`), when the count begins (`count_start`) and when it ends (`end`): compare runs
+only where the last two agree.
+
+`--pacing` also measures how evenly the frames come: the mean gap, its spread, the share over 40 ms and the 1% low.
+`presents` is when the game handed each frame over, from the log (`DOL_AURORA_PRESENT_LOG=1`); `shown` is when the
+display showed it, from `dumpsys SurfaceFlinger --latency`, with the share of frames held for one, two, three…
+refreshes. Judge a present mode by `shown`: with Mailbox the presents can be even while frames are replaced before
+they are seen. The targets are for Smooth Motion off, where a frame should be held for two refreshes at 60 Hz.
+
+For a play session, `install.py --env DOL_AURORA_PRESENT_LOG=1` puts the presents in its session log, and
+`python scripts/frame_tail.py SESSION.log --kind display` sums them up.
+
 The same numbers are on the phone: **⋯ → Display → Performance Panel → Full** draws a bar across the top of
 the picture, in the shape of the Steam Deck's overlay — the frame rate with a graph of the frame times beside it,
 then the game's share of the processor and the mean clock of its cores, the memory in use against the whole (and

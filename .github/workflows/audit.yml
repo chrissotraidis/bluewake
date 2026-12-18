@@ -17,6 +17,8 @@ jobs:
         run: python3 tests/test_sample_owners.py
       - name: Keep retrace and display timing separate
         run: python3 tests/test_frame_tail.py
+      - name: Android frame pacing from synthetic logs and a fake phone
+        run: python3 tests/test_android_measure.py
       - name: Preserve one-game profiling isolation
         run: python3 tests/test_one_game_guard.py
       - name: Preserve synthetic Mac launcher cards
