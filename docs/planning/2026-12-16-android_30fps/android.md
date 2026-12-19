@@ -114,3 +114,58 @@ and the gain shows in the warm arm.
 - [ ] Phase 1: even frame pacing
 - [ ] Phase 2: ADPF hints, thermal headroom, render scale, tile load/store
 - [ ] Phase 3: device training and `--cpu`, gate and FP checks, fusion and symbols, #551, thread placement
+
+## Results
+
+All on a Pixel 8a (Tensor G3, Android 17) with the display at 60 Hz, at sea room 44 from a save, Smooth Motion off,
+60 seconds per run, untrained `cortex-a78` build, on battery unless it says otherwise. "Held 2" is the share of frames
+shown for exactly two refreshes. The figures are from SurfaceFlinger's display times, not from when the app handed the
+frames over.
+
+### 2026-12-18, phase 0: cool and warm
+
+Mailbox, three runs each, alternating. "Warm" counts after 10 minutes at the spot.
+
+| | Speed, each run | Held 2 | Over 40 ms | 1% low | Prime core's cap, start to end |
+|---|---|---|---|---|---|
+| Cool | 98.6 / 97.8 / 94.1% | 54-60% | 21-26% | 12.0-14.5 fps | 2.914 to 1.885 GHz |
+| Warm | 74.2 / 71.8 / 76.9% | 35-41% | 50-57% | 11.6-12.0 fps | 1.885 GHz throughout |
+
+- Runs of one kind differ by about 5 points of speed, so **the 2% agreement isn't met yet**.
+- Warm, the phone needs about a third more speed for 30 fps. Pacing can't give it that.
+- Mailbox and FIFO were the same on a hot, charging phone at the 1.885 GHz cap (74-78% speed, held 2 35-42%).
+- Still open: the 15-minute play run, the other scenes and the other phones.
+
+### 2026-12-18, phase 1: pacing the presents
+
+`DOL_AURORA_PRESENT_BEAT` is opt-in, and isn't in a release. 1 hands frames over a steady 1/30 s apart. 2 also lines
+them up with Android's frame signal (`AChoreographer`), so the GPU has nearly a whole refresh to finish each one.
+Cool starts, averages of three runs each, in a balanced order on one build:
+
+| | Speed | Held 2, each run | Over 40 ms | 1% low |
+|---|---|---|---|---|
+| Off, Mailbox | 98.2% | 65 / 63 / 58% | 19.4% | 13.6 fps |
+| 1, Mailbox | 98.4% | 77 / 76 / 71% | 13.4% | 15.3 fps |
+| 2, Mailbox | 99.5% | 86 / 84 / 86% | 7.3% | 16.6 fps |
+| 2, FIFO | 98.1% | 87 / 86 / 81% | 8.6% | 15.0 fps |
+
+- The prime core's cap fell during the later runs (to 1.885-2.687 GHz) but not the first four.
+- Frames waited 12-14 ms on average with 2, and 8-10 ms with 1. 25 ms and 16 ms are the limits.
+- Unpaced frames are handed over when the render worker finishes them, which is early or late around a steady clock.
+  After that the GPU took another 0-12 ms, and Android needs the frame about 17-20 ms before it is shown.
+- The goal (1% low of 28 fps, almost nothing over 40 ms) isn't met. Not tested: a warm phone, another phone, 3 or 4 FIFO images, and `Surface.setFrameRate`.
+
+### 2026-12-18, phase 1: first play test
+
+The same phone and build, Mailbox, on battery, one player who knew which mode was on: 9.5 minutes with the beat off,
+then, after cooling, 3 minutes with 2. The player found 2 "much smoother overall". Handover times, over the seconds at
+sea when the game ran at full speed:
+
+| | Seconds | Spread | Over 40 ms | Within 2 ms of 33.37 ms |
+|---|---|---|---|---|
+| Off | 81 | 6.1 ms | 13.1% | 39% |
+| 2 | 73 | 2.6 ms | 1.4% | 91% |
+
+- Slow spot for phases 2 and 3: sea room 37, near a ship that fires cannons. Both sessions fell to 50-60% speed there
+  (about 16-18 fps) with the game thread 95-98% busy. The player noticed the slowdown when the cannons fired.
+- Still needed: the player's view of the controls' response, a longer session with 2, and a second phone.
