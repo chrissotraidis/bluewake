@@ -9,12 +9,28 @@ No acceptance gate is inferred from either stream alone.
 """
 
 import re
+import statistics
 import sys
 
 STAMPS = {
     "retrace": re.compile(r"\[frame-timing\] retrace=(\d+) us=(\d+)$"),
     "display": re.compile(r"\[display-timing\] present=(\d+) us=(\d+)$"),
 }
+
+
+def pacing(gaps_us) -> dict:
+    """How evenly frames came, from the gaps between them in microseconds. The 1% low is the rate
+    over the slowest 1% of the gaps (at least one)."""
+    gaps = sorted(gaps_us)
+    slowest = gaps[-max(1, len(gaps) // 100):]
+    return {
+        "gaps": len(gaps),
+        "mean_ms": round(statistics.fmean(gaps) / 1000.0, 2),
+        "spread_ms": round(statistics.pstdev(gaps) / 1000.0, 2),
+        "longest_ms": round(gaps[-1] / 1000.0, 2),
+        "over_40ms_percent": round(100.0 * sum(g > 40000 for g in gaps) / len(gaps), 2),
+        "low_1_percent_fps": round(1e6 / statistics.fmean(slowest), 1) if slowest[-1] > 0 else None,
+    }
 
 
 def main() -> int:
@@ -77,6 +93,10 @@ def main() -> int:
              percentile(95) / 1000.0, percentile(99) / 1000.0, times[-1] / 1000.0))
     print("  interval rate %.2f/s; stalls >50ms=%d >100ms=%d" %
           (1e6 / mean if mean > 0 else 0, sum(t > 50000 for t in times), sum(t > 100000 for t in times)))
+    if kind == "display":
+        even = pacing(times)
+        print("  spread %.2f ms   over 40 ms %.2f%%   1%% low %s fps" %
+              (even["spread_ms"], even["over_40ms_percent"], even["low_1_percent_fps"]))
     print("  worst %d:" % worst_n)
     for delta, retrace in sorted(deltas, reverse=True)[:worst_n]:
         print("    %s %d  %.2f ms" % (kind, retrace, delta / 1000.0))
