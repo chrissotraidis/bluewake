@@ -153,5 +153,19 @@ Cool starts, averages of three runs each, in a balanced order on one build:
 - Frames waited 12-14 ms on average with 2, and 8-10 ms with 1. 25 ms and 16 ms are the limits.
 - Unpaced frames are handed over when the render worker finishes them, which is early or late around a steady clock.
   After that the GPU took another 0-12 ms, and Android needs the frame about 17-20 ms before it is shown.
-- The goal (1% low of 28 fps, almost nothing over 40 ms) isn't met. Not tested: how it feels to play, a warm phone,
-  another phone, 3 or 4 FIFO images, and `Surface.setFrameRate`.
+- The goal (1% low of 28 fps, almost nothing over 40 ms) isn't met. Not tested: a warm phone, another phone, 3 or 4 FIFO images, and `Surface.setFrameRate`.
+
+### 2026-12-18, phase 1: first play test
+
+The same phone and build, Mailbox, on battery, one player who knew which mode was on: 9.5 minutes with the beat off,
+then, after cooling, 3 minutes with 2. The player found 2 "much smoother overall". Handover times, over the seconds at
+sea when the game ran at full speed:
+
+| | Seconds | Spread | Over 40 ms | Within 2 ms of 33.37 ms |
+|---|---|---|---|---|
+| Off | 81 | 6.1 ms | 13.1% | 39% |
+| 2 | 73 | 2.6 ms | 1.4% | 91% |
+
+- Slow spot for phases 2 and 3: sea room 37, near a ship that fires cannons. Both sessions fell to 50-60% speed there
+  (about 16-18 fps) with the game thread 95-98% busy. The player noticed the slowdown when the cannons fired.
+- Still needed: the player's view of the controls' response, a longer session with 2, and a second phone.
