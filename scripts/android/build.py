@@ -625,7 +625,7 @@ class AndroidBuilder(wb.Builder):
 
     # --- local optimization training, on the device -----------------------------
     # The Windows builder's training (scripts/windows/build.py train), played on
-    # the phone: an instrumented game module (-O0, -fprofile-instr-generate) in a
+    # the phone: an instrumented game module (-O1, -fprofile-instr-generate) in a
     # training APK plays the opening headless and unpaced to player control on
     # Outset, plain and then with widescreen and Better Wind Waker's options;
     # the counts it writes guide the real module's compile. The profile is made
@@ -633,6 +633,14 @@ class AndroidBuilder(wb.Builder):
     # training installs over the app (same package, same key): the player's saves
     # are untouched (the runs use their own cards), and the real APK goes back on
     # with install.py afterwards.
+    #
+    # -O1, not -O0: at -O0 the instrumented module's code passes 2 GB and lld
+    # stops ("PC offset is too large", in .eh_frame). At -O1 LLVM's post-RA
+    # scheduler is superlinear on these chunks (83 percent of a medium chunk's
+    # compile, over 20 minutes for some), so the training module goes without it.
+    # Neither changes the counts: clang places the counters before it optimizes.
+    TRAINING_COMPILE_FLAGS = ["-mllvm", "-enable-post-misched=false"]
+
     @property
     def DEVICE_FILES(self):
         return f"/storage/emulated/0/Android/data/{self.app_id}/files"
@@ -664,8 +672,8 @@ class AndroidBuilder(wb.Builder):
             die(f"device {self.args.device} is not connected (adb devices)")
         start = time.monotonic()
         module = self.compile_composite(
-            work / "composite", "0", ["-fprofile-instr-generate"], ["-fprofile-instr-generate"],
-            "training-composite",
+            work / "composite", "1", ["-fprofile-instr-generate", *self.TRAINING_COMPILE_FLAGS],
+            ["-fprofile-instr-generate"], "training-composite",
             extra_cmake=[f"-DCOMPOSITE_EXTRA_SOURCES={(ROOT / 'android/src/profile_flush.c').as_posix()}"])
         exported = subprocess.run([str(self.ndk_bin / ("llvm-nm" + EXE)), "-D", "--defined-only", str(module)],
                                   capture_output=True, text=True).stdout

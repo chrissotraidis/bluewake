@@ -128,8 +128,8 @@ The steps and their logs (`build/android/logs`) are the Windows builder's, then:
 | `--ci-container` | Build in the Android build container: no clang, CMake, JDK, Android SDK or NDK on this machine (below) |
 
 **Optimization training on the device.** With `--device SERIAL` the builder does what the Windows builder's
-training does, on the phone: it compiles an instrumented game module (`-O0`, `-fprofile-instr-generate`, a few
-minutes), installs it in a training APK, plays the opening to player control on Outset headless and unpaced (plain,
+training does, on the phone: it compiles an instrumented game module (`-O1` without LLVM's post-RA scheduler, which
+takes most of the time on these chunks; at `-O0` the module passes 2 GB and does not link), installs it in a training APK, plays the opening to player control on Outset headless and unpaced (plain,
 then with widescreen and Better Wind Waker's options, about 20 minutes each on the Fold 7), pulls the counts, merges
 them with the NDK's `llvm-profdata` and compiles the real module with them. A short run first checks that a profile
 is written at all. The runs use their own memory card; the player's saves are not touched. The profile is made from
