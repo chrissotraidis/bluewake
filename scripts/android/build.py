@@ -776,8 +776,10 @@ class AndroidBuilder(wb.Builder):
         # and one `adb shell mkdir` leaves behind is not always one it may write
         # (0770 shell:shell): the playback then ends at start-up with "cannot lock
         # <card>: another BlueWake session may be using this card" and the profile
-        # write answers Permission denied.
-        self.adb("shell", "chmod", "777", remote)
+        # write answers Permission denied. The pgo folder above it needs the same:
+        # when mkdir -p creates it there, it is closed to the app too. The 2 (setgid)
+        # gives the files the app writes the folder's group, so adb can pull them.
+        self.adb("shell", "chmod", "2777", f"{self.DEVICE_FILES}/pgo", remote)
         # The game module's training runs headless and unpaced. The app's
         # (train_app_on_device) draws every frame at the game's own pace, with
         # the player's settings: its counts are of the GX worker, Aurora and the

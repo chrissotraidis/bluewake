@@ -32,7 +32,10 @@ class DeviceTraining(unittest.TestCase):
         listings = iter([first, "session-in-progress session-fixture.log" if marker else "session-fixture.log"])
         files = self.builder.DEVICE_FILES
 
+        self.commands = []
+
         def adb(*command, check=True, capture=False, timeout=None):
+            self.commands.append(command)
             if command == ("shell", f"ls {files}/logs"):
                 return next(listings)
             if command == ("shell", f"cat {files}/logs/session-fixture.log"):
@@ -54,6 +57,11 @@ class DeviceTraining(unittest.TestCase):
         profiles = self.playback(control=True)
         self.assertEqual(len(profiles), 1)
         self.assertEqual(profiles[0].read_bytes(), b"synthetic profile")
+
+    def test_the_app_may_write_the_training_folders_and_adb_read_them(self):
+        self.playback(control=True)
+        files = self.builder.DEVICE_FILES
+        self.assertIn(("shell", "chmod", "2777", f"{files}/pgo", f"{files}/pgo/plain"), self.commands)
 
     def test_short_profile_probe_does_not_require_player_control(self):
         self.assertEqual(len(self.playback(retraces=600)), 1)
