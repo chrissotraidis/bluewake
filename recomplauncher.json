@@ -27,7 +27,8 @@
       "BLUEWAKE_STATE_DIR": "{data}/states",
       "DOL_AURORA_CACHE_DIR": "{data}/cache",
       "DOL_AURORA_USER_DIR": "{data}"
-    }
+    },
+    "opens": "game"
   },
   "config": [
     {
@@ -228,5 +229,15 @@
       ],
       "defaults": { "BLUEWAKE_PAUSE_UNFOCUSED": "0" }
     }
-  ]
+  ],
+  "system": {
+    "windows": { "version": "10" },
+    "linux": { "glibc": "2.38" },
+    "minimum": {
+      "os": "Windows 10 or 11, or x86-64 Linux with glibc 2.38 or newer",
+      "cpu": "A CPU with AVX2 (Intel Haswell from 2013, AMD Ryzen, or newer)",
+      "cpu_features": ["avx2"],
+      "gpu": "Windows: a Direct3D 12 GPU (since 0.8.0 an older GPU gets Direct3D 11, not checked yet). Linux: a Vulkan driver."
+    }
+  }
 }
